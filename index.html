@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1102prep.com/">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c8102e' d='M8 1.5 15 14.5H1z'/%3E%3Cpath fill='%231b5fc7' d='M24 1 31 8 24 15 17 8z'/%3E%3Ccircle fill='%23b05c00' cx='8' cy='24' r='6.5'/%3E%3Crect fill='%231e7b34' x='17.5' y='17.5' width='13' height='13' rx='1.5'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c8102e' d='M8 1.5 15 14.5H1z'/%3E%3Cpath fill='%231b5fc7' d='M24 1 31 8 24 15 17 8z'/%3E%3Ccircle fill='%23d89e00' cx='8' cy='24' r='6.5'/%3E%3Crect fill='%231e7b34' x='17.5' y='17.5' width='13' height='13' rx='1.5'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="1102prep">
 <meta property="og:title" content="FAC-C Practice Exam">
@@ -33,7 +33,7 @@
    COLOUR white or near-black ground, ink text, tile red/blue/yellow/green; plain green and red only mean right and wrong
    TYPE Montserrat 800 for display and tiles, Nunito Sans for reading
    LAYOUT one column up to 980px; tiles 2x2 on laptop and stacked on phone; status strip on top, J/K bar under feedback */
-:root{--bg:#fff;--ink:#17181c;--muted:#5a5d66;--line:#e3e3e8;--panel:#f4f4f7;--panel2:#e9e9ee;--red:#c8102e;--blue:#1b5fc7;--yellow:#b05c00;--green:#1e7b34;--ok:#1a7a33;--bad:#c0262d;--okbg:#e6f4ea;--badbg:#fbe8e9;--btn:#17181c;--btnink:#fff;--shadow:0 4px 0 rgba(0,0,0,.22);color-scheme:light}
+:root{--bg:#fff;--ink:#17181c;--muted:#5a5d66;--line:#e3e3e8;--panel:#f4f4f7;--panel2:#e9e9ee;--red:#c8102e;--blue:#1b5fc7;--yellow:#d89e00;--yink:#17181c;--green:#1e7b34;--ok:#1a7a33;--bad:#c0262d;--okbg:#e6f4ea;--badbg:#fbe8e9;--btn:#17181c;--btnink:#fff;--shadow:0 4px 0 rgba(0,0,0,.22);color-scheme:light}
 :root[data-theme=dark]{--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
@@ -60,7 +60,7 @@ body.in-game main{min-height:calc(100vh - 61px);min-height:calc(100dvh - 61px)}
 .lede{color:var(--muted);font-size:17px;max-width:62ch;margin:0 0 4px}
 .note{font-size:13px;color:var(--muted)}
 .c0{color:var(--red)}.c1{color:var(--blue)}.c2{color:var(--yellow)}.c3{color:var(--green)}
-.t0{background:var(--red);color:#fff}.t1{background:var(--blue);color:#fff}.t2{background:var(--yellow);color:#fff}.t3{background:var(--green);color:#fff}
+.t0{background:var(--red);color:#fff}.t1{background:var(--blue);color:#fff}.t2{background:var(--yellow);color:var(--yink)}.t3{background:var(--green);color:#fff}
 svg.sh{fill:currentColor}
 /* home */
 .modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0}
@@ -108,6 +108,21 @@ kbd{font:700 12px Montserrat,sans-serif;border:1.5px solid currentColor;border-r
 .go{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;background:var(--panel);border-radius:14px}
 .go p{margin:0;flex:1 1 220px;font-weight:600}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* feedback links: always one per line */
+.fblinks{display:flex;flex-direction:column;align-items:flex-start;margin-top:6px}
+.fblinks .others{align-self:stretch}
+.fblinks .rep{margin-top:0}
+/* source links under each explanation */
+.src{margin:8px 0 0;font-size:14px;line-height:1.5}
+.src b{font-weight:700;color:var(--muted)}
+.src a{color:var(--blue);font-weight:700;text-underline-offset:2px;overflow-wrap:anywhere}
+.src a small{font-weight:600;color:var(--muted)}
+:root[data-theme=dark] .src a{color:#7fb0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .src a{color:#7fb0ff}}
+/* practice setup: topic summary (phone only) */
+.tsum{display:none}
+.tsum .tc{min-width:0}
+.tsum .tc small{display:block;font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* play */
 .status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}
@@ -148,7 +163,7 @@ kbd{font:700 12px Montserrat,sans-serif;border:1.5px solid currentColor;border-r
 .opt svg{flex:none;width:18px;height:18px;margin-top:3px}
 .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
 .acts .btn{flex:1 1 140px}
-.btn.learn{background:var(--yellow);color:#fff}
+.btn.learn{background:var(--yellow);color:var(--yink)}
 .btn.got{background:var(--green);color:#fff}
 @media (max-width:600px){.acts.sticky{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));margin-bottom:-10px;border-top:1px solid var(--line)}}
 .topline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
@@ -158,7 +173,7 @@ kbd{font:700 12px Montserrat,sans-serif;border:1.5px solid currentColor;border-r
 .clock.low{color:var(--bad)}
 .exnav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .exnav .btn{flex:1 1 120px}
-.btn.flagged{background:var(--yellow);color:#fff}
+.btn.flagged{background:var(--yellow);color:var(--yink)}
 .grid150{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;max-height:60vh;overflow:auto;padding:2px}
 .grid150 button{min-height:44px;border-radius:8px;border:2px solid var(--line);background:var(--bg);font:700 14px Montserrat,sans-serif;cursor:pointer;position:relative}
 .grid150 button.a{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -213,6 +228,11 @@ details.about[open] summary::after{content:"\25BE"}
 body.on-home .home-only{display:block}
 .rep{display:inline-flex;align-items:center;min-height:44px;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;margin-top:6px}
 @media (max-width:600px){
+  .tfield .tsum{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border-radius:12px;padding:6px 8px 6px 14px;font-weight:700}
+  .tfield:not(.open) .chips,.tfield:not(.open) .mini{display:none}
+  .tfield.open .tsum{margin-bottom:10px}
+  .go.sticky{position:sticky;bottom:0;z-index:5;margin:0 calc(-1 * max(16px,4vw));border-radius:0;padding:12px max(16px,4vw) calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--line)}
+  .go.sticky p{flex:1 1 140px;font-size:15px}
   .modes{grid-template-columns:minmax(0,1fr);gap:10px;margin:16px 0}
   .mode{min-height:84px;padding:16px}
   .mode svg{width:40px;height:40px}
@@ -273,7 +293,7 @@ const TOPICS = DATA.topics, QS = DATA.questions;
 const BY = {}; QS.forEach(q => { BY[q.id] = q; });
 const TN = {}; TOPICS.forEach(t => { TN[t.k] = t.n; });
 const EXAM_N = 150, EXAM_SECS = 3 * 3600, PASS = 70, KEY = 'facc-practice-v1';
-const SHN = ['Red triangle', 'Blue diamond', 'Orange circle', 'Green square'];
+const SHN = ['Red triangle', 'Blue diamond', 'Yellow circle', 'Green square'];
 const DIFF = { e: 'Easy', m: 'Medium', h: 'Hard' };
 const SHAPES = [
   '<path d="M20 3 38 35H2z"/>',
@@ -281,6 +301,14 @@ const SHAPES = [
   '<circle cx="20" cy="20" r="18"/>',
   '<rect x="3" y="3" width="34" height="34" rx="3"/>'
 ];
+let topicsOpen = false;
+const SRCK = { video: 'video', gao: 'GAO decision', court: 'court or board decision', law: 'statute', guide: 'guide' };
+function srcLine(q, o) {
+  const r = Array.isArray(q.r) ? q.r[o] : null;
+  const ok = Array.isArray(r) ? r.filter(s => s && typeof s.t === 'string' && typeof s.u === 'string' && /^https:\/\/[^\s"<>]+$/i.test(s.u)) : [];
+  if (!ok.length) return '';
+  return `<p class="src"><b>Sources:</b> ${ok.map(s => `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)}${SRCK[s.k] ? ` <small>(${SRCK[s.k]})</small>` : ''}</a>`).join(' · ')}</p>`;
+}
 const shape = (i, cls) => `<svg class="sh ${cls || ''}" viewBox="0 0 40 40" aria-hidden="true">${SHAPES[i]}</svg>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
@@ -361,6 +389,7 @@ function stats() {
 /* ---------------- views ---------------- */
 let view = 'home';
 function show(name) {
+  if (name === 'setup' && view !== 'setup') topicsOpen = false;
   view = name;
   document.body.classList.toggle('on-home', name === 'home');
   document.body.classList.toggle('in-game', name === 'play' || name === 'exam');
@@ -412,12 +441,14 @@ function rSetup() {
   const seg = (key, vals, labels) => `<div class="seg" role="group">${vals.map((v, i) => `<button data-act="set" data-k="${key}" data-v="${v}" aria-pressed="${s[key] === v}">${labels[i]}</button>`).join('')}</div>`;
   $('#v-setup').innerHTML = `
   <div class="topline"><h1>Practice</h1><button class="link" data-act="home">Back to home</button></div>
-  <div class="field"><h3>Topics</h3><div class="chips">${TOPICS.map(x => `<button class="chip" data-act="topic" data-k="${x.k}" aria-pressed="${s.topics.includes(x.k)}">${esc(x.n)} <small>${x.count}</small></button>`).join('')}</div>
+  <div class="field tfield ${topicsOpen ? 'open' : ''}"><h3>Topics</h3>
+    <div class="tsum"><span class="tc">${s.topics.length === TOPICS.length ? `All ${TOPICS.length} topics` : `${s.topics.length} of ${TOPICS.length} topics`}<small>${s.topics.length && s.topics.length < TOPICS.length ? esc(TOPICS.filter(x => s.topics.includes(x.k)).map(x => x.n).join(', ')) : (s.topics.length ? 'Every topic is included' : 'None selected yet')}</small></span><button class="link" data-act="topics-toggle" aria-expanded="${topicsOpen}" aria-controls="tchips">${topicsOpen ? 'Hide topics' : 'Show more'}</button></div>
+    <div class="chips" id="tchips">${TOPICS.map(x => `<button class="chip" data-act="topic" data-k="${x.k}" aria-pressed="${s.topics.includes(x.k)}">${esc(x.n)} <small>${x.count}</small></button>`).join('')}</div>
     <div class="mini"><button class="link" data-act="topics-all">Select all</button><button class="link" data-act="topics-none">Clear</button></div></div>
   <div class="field"><h3>How many questions</h3>${seg('count', [10, 25, 50, 0], ['10', '25', '50', 'All'])}</div>
   <div class="field"><h3>Which pile</h3>${seg('pile', ['all', 'unanswered', 'learning', 'missed'], [`All (${cnt('all')})`, `Unanswered (${cnt('unanswered')})`, `Still learning (${cnt('learning')})`, `Got wrong (${cnt('missed')})`])}</div>
   <div class="field"><h3>Timer per question</h3>${seg('timer', [0, 30, 60], ['Off', '30 seconds', '60 seconds'])}<p class="note">Points scale with speed either way: up to 1,000 for an instant answer, plus a streak bonus.</p></div>
-  <div class="go"><p>${match ? `${take} question${take === 1 ? '' : 's'} from ${match} that match.` : 'No questions match these choices yet. Try another pile or more topics.'}</p><button class="btn" data-act="start-practice" ${match ? '' : 'disabled'}>Start practice</button></div>`;
+  <div class="go sticky"><p>${match ? `${take} question${take === 1 ? '' : 's'} from ${match} that match.` : 'No questions match these choices yet. Try another pile or more topics.'}</p><button class="btn" data-act="start-practice" ${match ? '' : 'disabled'}>Start practice</button></div>`;
 }
 
 function rRapid() {
@@ -525,15 +556,15 @@ function repLink(q) {
 function optLine(q, ord, o) { const p = ord.indexOf(o); return `<div class="opt">${shape(p, 'c' + p)}<span>${esc(q.o[o])}</span></div>`; }
 function feedback(q, ord, opt, pts, compact) {
   const others = [0, 1, 2, 3].filter(o => o !== q.a && o !== opt);
-  const otherHtml = others.map(o => `<div class="why n">${optLine(q, ord, o)}<p>${esc(q.w[o])}</p></div>`).join('');
+  const otherHtml = others.map(o => `<div class="why n">${optLine(q, ord, o)}<p>${esc(q.w[o])}</p>${srcLine(q, o)}</div>`).join('');
   const toggle = n => `<button class="link" data-act="others" aria-expanded="false">Show why the other ${n === 3 ? 'three are' : n === 2 ? 'two are' : 'options are'} wrong</button><div class="others" hidden>${otherHtml}</div>`;
   if (opt === q.a) {
     return `<div class="fb"><div class="banner good">Correct!${pts ? ` <span class="pts">+${pts.toLocaleString()}</span>` : ''}${!compact && sess && sess.streak > 1 ? ` <span class="pts">Streak ${sess.streak}</span>` : ''}</div>
-      <div class="why r">${optLine(q, ord, q.a)}<p>${esc(q.x)}</p></div>${toggle(3)}${repLink(q)}</div>`;
+      <div class="why r">${optLine(q, ord, q.a)}<p>${esc(q.x)}</p>${srcLine(q, q.a)}</div><div class="fblinks">${toggle(3)}${repLink(q)}</div></div>`;
   }
-  const mine = opt == null ? '' : `<div class="why w"><h3>Why your answer is wrong</h3>${optLine(q, ord, opt)}<p>${esc(q.w[opt])}</p></div>`;
+  const mine = opt == null ? '' : `<div class="why w"><h3>Why your answer is wrong</h3>${optLine(q, ord, opt)}<p>${esc(q.w[opt])}</p>${srcLine(q, opt)}</div>`;
   return `<div class="fb"><div class="banner bad">${opt == null ? (compact ? 'Not answered' : "Time's up") : 'Not quite'}</div>${mine}
-    <div class="why r"><h3>Why the correct answer is right</h3>${optLine(q, ord, q.a)}<p>${esc(q.x)}</p></div>${toggle(others.length)}${repLink(q)}</div>`;
+    <div class="why r"><h3>Why the correct answer is right</h3>${optLine(q, ord, q.a)}<p>${esc(q.x)}</p>${srcLine(q, q.a)}</div><div class="fblinks">${toggle(others.length)}${repLink(q)}</div></div>`;
 }
 
 function tagNext(g) {
@@ -638,7 +669,7 @@ function examMove(d) { const ex = S.exam; if (!ex || ex.paused) return; const n 
 function examFlag() { const ex = S.exam; if (!ex || ex.paused) return; const id = ex.ids[ex.i]; if (ex.flag[id]) delete ex.flag[id]; else ex.flag[id] = 1; S.examAt = now(); save(); rExam(); }
 function examGrid() {
   const ex = S.exam; if (!ex) return;
-  openModal(`<h2 id="mt">All questions</h2><p class="note">Filled = answered, orange dot = flagged. Tap a number to go there.</p>
+  openModal(`<h2 id="mt">All questions</h2><p class="note">Filled = answered, yellow dot = flagged. Tap a number to go there.</p>
   <div class="grid150">${ex.ids.map((id, i) => `<button class="${ex.ans[id] !== undefined ? 'a' : ''} ${ex.flag[id] ? 'f' : ''} ${i === ex.i ? 'cur' : ''}" data-act="exam-go" data-i="${i}" aria-label="Question ${i + 1}${ex.ans[id] !== undefined ? ', answered' : ''}${ex.flag[id] ? ', flagged' : ''}">${i + 1}</button>`).join('')}</div>
   <div class="acts"><button class="btn ghost" data-act="modal-close">Close</button></div>`);
 }
@@ -747,6 +778,7 @@ document.addEventListener('click', async e => {
     case 'xintro': return show('xintro');
     case 'xres': return show('xres');
     case 'topic': { const k = b.dataset.k, t = S.set.topics; S.set.topics = t.includes(k) ? t.filter(x => x !== k) : [...t, k]; save(); return rSetup(); }
+    case 'topics-toggle': topicsOpen = !topicsOpen; return rSetup();
     case 'topics-all': S.set.topics = TOPICS.map(t => t.k); save(); return rSetup();
     case 'topics-none': S.set.topics = []; save(); return rSetup();
     case 'set': { const k = b.dataset.k, v = b.dataset.v; S.set[k] = (k === 'pile') ? v : +v; save(); return render(view); }
