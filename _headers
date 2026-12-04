@@ -2,7 +2,7 @@
 # The page's one inline script is allowed by its SHA-256 hash. If you edit the <script> block in
 # index.html, the hash changes and the browser will block the app until you update it here.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-dVNq/h5RJ4jkbOxWkY7Uhtnlv9WudqLXSu1+UGbiPP4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-jSEdru0cHXgw5irhjPEuaqbJAjpsE4JeuaGjfn3RRCs='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
