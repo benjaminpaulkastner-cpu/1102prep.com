@@ -7,3 +7,11 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   X-Frame-Options: DENY
+
+# The live game page talks to Firebase (Realtime Database and anonymous sign-in), so it gets its own policy.
+# Cloudflare merges every rule that matches a path, so "! Content-Security-Policy" first removes the
+# site-wide policy above; this rule must stay below the /* rule. Its script lives in /live.js (no inline script).
+# *.firebaseio.com is a wildcard because database streams can be redirected to another Firebase server.
+/live
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests

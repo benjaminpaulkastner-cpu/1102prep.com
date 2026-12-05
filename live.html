@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live game · FAC-C Practice Exam</title>
+<meta name="description" content="Play FAC-C practice questions together. One person hosts on a shared screen; everyone else joins on a phone or laptop with a code.">
+<link rel="canonical" href="https://1102prep.com/live">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c8102e' d='M8 1.5 15 14.5H1z'/%3E%3Cpath fill='%231b5fc7' d='M24 1 31 8 24 15 17 8z'/%3E%3Ccircle fill='%23d89e00' cx='8' cy='24' r='6.5'/%3E%3Crect fill='%231e7b34' x='17.5' y='17.5' width='13' height='13' rx='1.5'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="1102prep">
+<meta property="og:title" content="FAC-C Live Game">
+<meta property="og:description" content="Play FAC-C practice questions together: one person hosts, everyone joins with a code.">
+<meta property="og:url" content="https://1102prep.com/live">
+<meta property="og:image" content="https://1102prep.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FAC-C Practice Exam: 500 scenario-based practice questions">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/live.css">
+<script src="/live.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="/" aria-label="FAC-C Practice Exam home"><span class="marks" id="marks"></span><span>FAC-C<span class="long"> Practice</span></span></a>
+  <nav class="nav"><a href="/">Home</a><a href="/live" aria-current="page">Live game</a></nav>
+</div></header>
+<main class="wrap" id="app">
+  <h1>Live game</h1>
+  <p class="lede">Loading…</p>
+  <noscript><p class="err">The live game needs JavaScript. Turn it on in your browser to host or join a game.</p></noscript>
+</main>
+<footer><div class="wrap">
+  <div class="fline">
+    <span>Study aid only · Not affiliated with FAI, DAU, or the U.S. Government</span>
+    <a href="/">Practice questions</a>
+    <a href="mailto:feedback@1102prep.com?subject=FAC-C%20Live%20Game%20feedback">Report an error</a>
+  </div>
+</div></footer>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="box" id="mbox"></div></div>
+<div id="fx" aria-hidden="true"></div>
+<div class="net" id="toast" role="status" hidden></div>
+<div class="sr" aria-live="polite" id="live"></div>
+</body>
+</html>
