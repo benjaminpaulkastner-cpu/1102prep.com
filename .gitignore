@@ -1,0 +1,6 @@
+# Firebase CLI working files and any credentials: never commit these
+.firebase/
+firebase-debug.log
+database-debug.log
+*service-account*.json
+.DS_Store
