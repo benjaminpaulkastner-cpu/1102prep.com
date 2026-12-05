@@ -43,6 +43,15 @@
             "correct": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
             "counts": { "$i": { ".validate": "$i.length === 1 && $i.matches(/^[0-3]$/) && newData.isNumber() && newData.val() >= 0" } },
             "explanation": { ".validate": "newData.isString() && newData.val().length <= 4000" },
+            "src": {
+              "$i": {
+                ".validate": "$i.length === 1 && $i.matches(/^[0-7]$/) && newData.hasChildren(['t', 'u'])",
+                "t": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 160" },
+                "u": { ".validate": "newData.isString() && newData.val().length <= 300 && (newData.val().matches(/^https:\\/\\/[a-z0-9.-]+\\.gov\\//) || newData.val().matches(/^https:\\/\\/[a-z0-9.-]+\\.mil\\//) || newData.val().matches(/^https:\\/\\/www\\.law\\.cornell\\.edu\\//) || newData.val().matches(/^https:\\/\\/supreme\\.justia\\.com\\//) || newData.val().matches(/^https:\\/\\/law\\.justia\\.com\\//))" },
+                "k": { ".validate": "newData.isString() && newData.val().length <= 12" },
+                "$other": { ".validate": false }
+              }
+            },
             "$other": { ".validate": false }
           },
           "players": {

@@ -47,6 +47,12 @@ const SHAPES = [
   '<rect x="3" y="3" width="34" height="34" rx="3"/>'
 ];
 const XICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>';
+/* Source links for the correct answer. The host copies them from the question bank into the reveal, and
+   firebase/database.rules.json accepts only https links to these sites: keep the two lists the same. */
+const SRC_SITES = [/^https:\/\/[a-z0-9.-]+\.gov\//, /^https:\/\/[a-z0-9.-]+\.mil\//, /^https:\/\/www\.law\.cornell\.edu\//, /^https:\/\/supreme\.justia\.com\//, /^https:\/\/law\.justia\.com\//];
+const SRC_MAX = 8;
+const SRCK = { video: 'video', gao: 'GAO decision', court: 'court decision', law: 'law or regulation', guide: 'guide' };
+const srcOk = s => s && typeof s.t === 'string' && s.t.length >= 1 && s.t.length <= 160 && typeof s.u === 'string' && s.u.length <= 300 && !/[\s"<>]/.test(s.u) && SRC_SITES.some(re => re.test(s.u));
 
 /* ---------------- helpers ---------------- */
 const $ = s => document.querySelector(s);
@@ -235,10 +241,28 @@ async function loadBank() {
   const el = doc.getElementById('qdata');
   if (!el) throw new LiveErr(500, 'bank');
   const d = JSON.parse(el.textContent);
-  BANK = { topics: d.topics, qs: d.questions, by: {}, tn: {} };
+  BANK = { topics: d.topics, qs: d.questions, by: {}, tn: {}, src: d.sources && typeof d.sources === 'object' ? d.sources : {} };
   d.questions.forEach(q => { BANK.by[q.id] = q; });
   d.topics.forEach(t => { BANK.tn[t.k] = t.n; });
   return BANK;
+}
+/* Up to SRC_MAX sources for a question, from its source keys, as on the main page; only allowed sites. */
+function sourcesFor(q) {
+  const raw = Array.isArray(q.r) ? q.r.flat() : [], seen = new Set(), out = [];
+  raw.map(s => (typeof s === 'string' ? BANK.src[s] : s)).forEach(s => {
+    if (out.length < SRC_MAX && srcOk(s) && !seen.has(s.u + s.t)) {
+      seen.add(s.u + s.t);
+      out.push(SRCK[s.k] ? { t: s.t, u: s.u, k: s.k } : { t: s.t, u: s.u });
+    }
+  });
+  return out;
+}
+/* The sources in a reveal, checked again before they become links (the database rules check them too). */
+const srcList = src => (Array.isArray(src) ? src : src && typeof src === 'object' ? Object.values(src) : []).filter(srcOk).slice(0, SRC_MAX);
+function srcHtml(src) {
+  const ok = srcList(src);
+  if (!ok.length) return '';
+  return `<p class="src"><b>Sources:</b> ${ok.map(s => `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)}${SRCK[s.k] ? ` <small>(${SRCK[s.k]})</small>` : ''}<span class="sr"> (opens in a new tab)</span></a>`).join('<span class="sep" aria-hidden="true"> · </span>')}</p>`;
 }
 /* Spread the picks as evenly as possible across the chosen topics, with no repeats.
    Questions in `avoid` (last round's) are used only if there are not enough others. */
@@ -592,7 +616,7 @@ async function finishReveal(qKey) {
     up[`pub/players/${uid}/score`] = (pl.score || 0) + pts;
     up[`pub/players/${uid}/last`] = pts;
   });
-  up['pub/reveal'] = { correct, counts, explanation: q.x || '' };
+  up['pub/reveal'] = { correct, counts, explanation: q.x || '', src: sourcesFor(q) };
   await db('PATCH', `games/${CODE}`, up, true);
 }
 function hReveal() {
@@ -617,7 +641,7 @@ function hReveal() {
     <div class="ckeys" aria-hidden="true">${counts.map((n, i) => `<span class="${i === r.correct ? 'ok' : ''}">${shape(i, 'c' + i)}${i === r.correct ? 'Correct' : ''}</span>`).join('')}</div>
   </div>
   <ol class="tiles static" aria-label="Answer choices with how many picked each">${(c.options || []).map((o, i) => `<li class="tile t${i} ${i === r.correct ? 'right' : 'out'}">${shape(i, i === r.correct ? '' : 'c' + i)}<span class="tx"><span class="sr">${i === r.correct ? 'Correct answer. ' : ''}${SHN[i]}: </span>${esc(o)}</span><span class="cnt"><span class="sr">picked by </span>${counts[i]}</span></li>`).join('')}</ol>
-  ${r.explanation ? `<div class="fb"><div class="why r"><b>Why</b><p>${esc(r.explanation)}</p></div></div>` : ''}
+  ${r.explanation || srcList(r.src).length ? `<div class="fb"><div class="why r"><b>Why</b>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div></div>` : ''}
   <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk">N</kbd></button></div>`);
   say(`The answer is ${c.options[r.correct]}. ${plural(right, 'player')} got it right.`);
 }
@@ -812,7 +836,7 @@ function pReveal() {
   render(key, `
   <div class="res ${ok ? 'good' : 'bad'}"><h1>${head}</h1><div class="pts">${ok ? '+' + plural(gained, 'point') : 'No points this question'}</div></div>
   <div class="stand"><span class="pill">${ordinal(meR.rank)} of ${rk.length}</span><span class="pill">Score ${me.score.toLocaleString()}</span></div>
-  <div class="fb"><div class="why r"><b>The answer</b><div class="opt">${shape(r.correct, 'c' + r.correct)}<span>${esc((c.options || [])[r.correct])}</span></div>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}</div>
+  <div class="fb"><div class="why r"><b>The answer</b><div class="opt">${shape(r.correct, 'c' + r.correct)}<span>${esc((c.options || [])[r.correct])}</span></div>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div>
   ${typeof mine === 'number' && mine !== r.correct ? `<div class="why w"><b>Your answer</b><div class="opt">${shape(mine, 'c' + mine)}<span>${esc((c.options || [])[mine])}</span></div></div>` : ''}</div>`);
   say(`${head}. ${ok ? plural(gained, 'point') + '. ' : ''}You are ${ordinal(meR.rank)} of ${rk.length}. The answer is ${(c.options || [])[r.correct]}.`);
   if (ok) burst($('.res'));

@@ -272,6 +272,8 @@ body.hosting .tiles .tile{font-size:clamp(16px,1.55vw,21px)}
 .tile.out{background:var(--panel);color:var(--ink);box-shadow:none}
 .acts .btn[data-act=end-game]{flex:0 1 auto}
 @media (hover:hover){.tiles .tile:has(> kbd){padding-right:40px}}
+/* source links under the answer: easy to tap on touch screens */
+@media (hover:none){.why .src{line-height:1.35}.why .src .sep{display:none}.why .src a{display:flex;align-items:center;min-height:44px;width:fit-content}}
 .ring.off{display:none}
 .locked{display:flex;align-items:center;gap:14px;border-radius:14px;padding:18px 20px;font:700 18px/1.35 Montserrat,sans-serif;margin:14px 0;box-shadow:var(--shadow)}
 .locked svg{width:32px;height:32px;flex:none}
