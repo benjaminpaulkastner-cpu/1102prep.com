@@ -264,7 +264,7 @@ let G = null;       /* host: the whole game; player: games/{CODE}/pub */
 let VK = '';        /* key of the screen now showing */
 let tickT = 0, beatT = 0;
 const H = { closing: false, busy: false, allAt: 0, ending: false };
-const P = { ans: {}, checked: {} };   /* player: my answer per question key: 0-3, 'late', or 'none' */
+const P = { ans: {}, sent: {}, checked: {} };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
 const HS = { topics: null, count: 10, seconds: 30 }; /* host setup choices */
 
 function saveSession() { SS.set('live-session', { role: ROLE, code: CODE }); }
@@ -273,7 +273,7 @@ function stopAll() {
   clearInterval(tickT); tickT = 0; clearInterval(beatT); beatT = 0;
   G = null; VK = ''; ROLE = ''; CODE = '';
   H.closing = H.busy = H.ending = false; H.allAt = 0;
-  P.ans = {}; P.checked = {};
+  P.ans = {}; P.sent = {}; P.checked = {};
   document.body.classList.remove('hosting');
 }
 function leave() { SS.del('live-session'); stopAll(); }
@@ -718,7 +718,7 @@ function onPub(pub) {
   if (k && P.ans[k] === undefined && !P.checked[k] && pub.status !== 'lobby') {
     P.checked[k] = true;
     db('GET', `games/${CODE}/answers/${k}/${ME.uid}`).then(a => {
-      if (a && typeof a.pos === 'number' && P.ans[k] === undefined) { P.ans[k] = a.pos; VK = ''; onPub(G); }
+      if (a && typeof a.pos === 'number' && P.ans[k] === undefined) { P.ans[k] = a.pos; P.sent[k] = true; VK = ''; onPub(G); }
     }).catch(() => { /* not critical */ });
   }
   if (OFF_RTT === Infinity && pub.current && pub.current.startedAt && pub.status === 'question') OFF = pub.current.startedAt + 150 - Date.now();
@@ -734,7 +734,7 @@ function pLobby() {
   stopTick();
   const key = 'p-lobby-' + (G.round || 1), first = VK !== key;
   if (first) {
-    P.ans = {}; P.checked = {};
+    P.ans = {}; P.sent = {}; P.checked = {};
     render(key, `<div class="center"><div class="marks4" aria-hidden="true">${[0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('')}</div>
     <h1>You’re in, ${esc(myRow().name)}!</h1><p class="lede">Watch the host’s screen. The first question appears here when the game starts.</p><p class="note" id="pn"></p></div>`);
     say(`You joined game ${spell(CODE)}. Waiting for the host to start.`);
@@ -744,7 +744,7 @@ function pLobby() {
 function pQuestion() {
   const p = G, c = p.current || {}, k = p.qKey, mine = P.ans[k];
   const late = c.endsAt && sNow() > c.endsAt + GRACE;
-  const state = mine !== undefined ? 'locked' : late ? 'over' : 'ask';
+  const state = mine !== undefined ? (P.sent[k] || mine === 'late' ? 'locked' : 'sending') : late ? 'over' : 'ask';
   const key = `p-q-${k}-${state}`;
   if (VK !== key) {
     const head = `<div class="status"><span class="pill">Question ${p.qIndex + 1} of ${p.total}</span>${c.topic ? `<span class="pill">${esc(c.topic)}</span>` : ''}</div>`;
@@ -757,10 +757,10 @@ function pQuestion() {
     } else {
       const pick = typeof mine === 'number' ? mine : -1;
       render(key, `${head}
-      <div class="center"><h1>${pick >= 0 ? 'Answer locked in' : mine === 'late' ? 'Too late for that one' : 'Time’s up'}</h1>
-      ${pick >= 0 ? `<div class="locked t${pick}">${shape(pick)}<span>${esc((c.options || [])[pick])}</span></div><p class="lede">Waiting for the others…</p>` : `<p class="lede">${mine === 'late' ? 'The question closed before your answer arrived.' : 'No answer this time.'} The answer appears when the host reveals it.</p>`}
+      <div class="center"><h1>${pick >= 0 ? (state === 'sending' ? 'Sending your answer…' : 'Answer locked in') : mine === 'late' ? 'Too late for that one' : 'Time’s up'}</h1>
+      ${pick >= 0 ? `<div class="locked t${pick}">${shape(pick)}<span>${esc((c.options || [])[pick])}</span></div><p class="lede">${state === 'sending' ? 'Keep this page open for a moment.' : 'Waiting for the others…'}</p>` : `<p class="lede">${mine === 'late' ? 'The question closed before your answer arrived.' : 'No answer this time.'} The answer appears when the host reveals it.</p>`}
       ${c.endsAt ? `<div class="stand">${ringHtml(c)}</div>` : ''}</div>`);
-      if (pick >= 0) say('Answer locked in.');
+      if (pick >= 0 && state === 'locked') say('Answer locked in.');
     }
   }
   startTick(playerTick);
@@ -775,15 +775,20 @@ async function answer(pos) {
   if (ROLE !== 'player' || !G || G.status !== 'question' || !(pos >= 0 && pos <= 3)) return;
   const k = G.qKey, c = G.current || {};
   if (P.ans[k] !== undefined || (c.endsAt && sNow() > c.endsAt + GRACE)) return;
-  P.ans[k] = pos;
+  P.ans[k] = pos; P.sent[k] = false;
   pQuestion();
-  try { await db('PUT', `games/${CODE}/answers/${k}/${ME.uid}`, { pos, at: SV }, true); }
+  try {
+    await db('PUT', `games/${CODE}/answers/${k}/${ME.uid}`, { pos, at: SV }, true);
+    P.sent[k] = true;
+    if (G && G.qKey === k && G.status === 'question') { VK = ''; pQuestion(); }
+  }
   catch (e) {
     if (e.status === 401) {
       /* either the question closed first, or an answer was already saved (for example from another tab) */
       let saved = null;
       try { saved = await db('GET', `games/${CODE}/answers/${k}/${ME.uid}`); } catch (e2) { /* ignore */ }
       P.ans[k] = saved && typeof saved.pos === 'number' ? saved.pos : 'late';
+      P.sent[k] = true;
     } else {
       delete P.ans[k];
       toast('Your answer didn’t send. Check your connection and tap again.', 6000);
@@ -803,7 +808,7 @@ function pReveal() {
   const key = `p-rv-${k}-${typeof mine === 'number' ? 'a' : mine || 'u'}`;
   if (VK === key) return;
   const rk = ranked(playerList(G)), meR = rk.find(x => x.uid === ME.uid) || { rank: rk.length };
-  const head = ok ? 'Correct' : typeof mine === 'number' ? 'Not quite' : mine === 'late' ? 'Too late' : mine === undefined ? 'Not this time' : 'No answer';
+  const head = ok ? 'Correct' : typeof mine === 'number' ? 'Not quite' : mine === 'late' ? 'Too late' : 'No answer';
   render(key, `
   <div class="res ${ok ? 'good' : 'bad'}"><h1>${head}</h1><div class="pts">${ok ? '+' + plural(gained, 'point') : 'No points this question'}</div></div>
   <div class="stand"><span class="pill">${ordinal(meR.rank)} of ${rk.length}</span><span class="pill">Score ${me.score.toLocaleString()}</span></div>
