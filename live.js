@@ -8,7 +8,8 @@
      pub/       status, round, qIndex, qKey, total,   every signed-in player streams this one node
                 current {text, topic, options[4], seconds, startedAt, endsAt},
                 reveal {correct, counts[4], explanation},
-                players/{uid} {name, score, last, joinedAt}
+                players/{uid} {name, score, last, joinedAt, av},
+                avatars/{pictureId} uid               who holds each picture (the drawings are in /avatars.js)
      answers/{qKey}/{uid}  {pos, at}                  one write per player per question; host reads all
      seen/{uid}            heartbeat time             lets the host show who is away
      banned/{uid}          players the host removed */
@@ -84,6 +85,24 @@ function store(kind) {
   };
 }
 const LS = store('l'), SS = store('s');
+
+/* ---------------- player pictures ---------------- */
+/* The 100 drawings ship in /avatars.js. The database holds only each player's picture id (pub/players/{uid}/av)
+   and a claim per picture (pub/avatars/{id} = uid), so the rules can keep every picture to one player. */
+const AVS = (Array.isArray(window.LIVE_AVATARS) ? window.LIVE_AVATARS : []).filter(a => a && typeof a.id === 'string' && typeof a.svg === 'string');
+const AVM = new Map(AVS.map(a => [a.id, a]));
+const AV_PLAIN = 'plain-profile'; /* shown for players without a picture (or with an id this page doesn't know) */
+const avInfo = id => AVM.get(id) || AVM.get(AV_PLAIN) || { id: '', name: 'Player', svg: '' };
+function avHtml(id, cls) {
+  const a = avInfo(id);
+  return `<span class="av ${cls || ''}" aria-hidden="true">${a.svg ? `<svg viewBox="0 0 64 64" focusable="false">${a.svg}</svg>` : ''}</span>`;
+}
+/* picture id -> uid, for claims held by players still in the game (a claim left by a removed player is free) */
+function takenBy(pub) {
+  const out = new Map(), cl = (pub && pub.avatars) || {}, pl = (pub && pub.players) || {};
+  Object.keys(cl).forEach(id => { if (typeof cl[id] === 'string' && pl[cl[id]]) out.set(id, cl[id]); });
+  return out;
+}
 
 /* ---------------- network ---------------- */
 class LiveErr extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -287,13 +306,18 @@ let SUB = null;     /* live stream */
 let G = null;       /* host: the whole game; player: games/{CODE}/pub */
 let VK = '';        /* key of the screen now showing */
 let tickT = 0, beatT = 0;
-const H = { closing: false, busy: false, allAt: 0, ending: false };
-const P = { ans: {}, sent: {}, checked: {} };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
+const H = { closing: false, busy: false, allAt: 0, ending: false, chips: new Set(), chipsHtml: '' };
+const P = { ans: {}, sent: {}, checked: {}, picking: false, said: '' };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
+const PK = { mode: '', code: '', name: '', sel: '', note: '', pub: null, sub: null, busy: false }; /* picture picker: 'join' before joining, 'change' in the lobby */
+let PREFILL = null; /* code and name to put back in the join form */
 const HS = { topics: null, count: 10, seconds: 30 }; /* host setup choices */
 
 function saveSession() { SS.set('live-session', { role: ROLE, code: CODE }); }
 function stopAll() {
   if (SUB) { SUB.close(); SUB = null; }
+  if (PK.sub) { PK.sub.close(); PK.sub = null; }
+  PK.mode = ''; PK.busy = false; PK.pub = null; P.picking = false; P.said = '';
+  H.chips = new Set(); H.chipsHtml = '';
   clearInterval(tickT); tickT = 0; clearInterval(beatT); beatT = 0;
   G = null; VK = ''; ROLE = ''; CODE = '';
   H.closing = H.busy = H.ending = false; H.allAt = 0;
@@ -330,7 +354,7 @@ function stopTick() { clearInterval(tickT); tickT = 0; }
 function playerList(pub, seen) {
   const pl = (pub && pub.players) || {}, t = sNow();
   return Object.keys(pl).map(uid => ({
-    uid, name: pl[uid].name || 'Player', score: pl[uid].score || 0, last: pl[uid].last || 0, joinedAt: pl[uid].joinedAt || 0,
+    uid, name: pl[uid].name || 'Player', score: pl[uid].score || 0, last: pl[uid].last || 0, joinedAt: pl[uid].joinedAt || 0, av: pl[uid].av || '',
     away: !!(seen && seen[uid] && t - seen[uid] > AWAY)
   })).sort((a, b) => a.joinedAt - b.joinedAt);
 }
@@ -341,17 +365,19 @@ function ranked(list) {
   return s;
 }
 function lbList(rows, meUid, showGain) {
-  return `<ol class="lb">${rows.map(p => p.gap ? '<li class="gap" aria-hidden="true">⋯</li>' : `<li class="${p.uid === meUid ? 'me' : ''}"><span class="rk"><span class="sr">Place </span>${p.rank}</span><span class="nm">${esc(p.name)}${p.uid === meUid ? ' <span class="sr">(you)</span>' : ''}</span><span class="sc">${p.score.toLocaleString()}${showGain && p.last ? `<small>+${p.last.toLocaleString()}</small>` : ''}</span></li>`).join('')}</ol>`;
+  return `<ol class="lb">${rows.map(p => p.gap ? '<li class="gap" aria-hidden="true">⋯</li>' : `<li class="${p.uid === meUid ? 'me' : ''}"><span class="rk"><span class="sr">Place </span>${p.rank}</span>${avHtml(p.av, 'sm')}<span class="nm">${esc(p.name)}${p.uid === meUid ? ' <span class="sr">(you)</span>' : ''}</span><span class="sc">${p.score.toLocaleString()}${showGain && p.last ? `<small>+${p.last.toLocaleString()}</small>` : ''}</span></li>`).join('')}</ol>`;
 }
 function podium(r) {
   const top = [r[1], r[0], r[2]], cls = ['p2', 'p1', 'p3'], tint = ['t1', 't2', 't0'];
-  return `<div class="podium">${top.map((p, i) => p ? `<div class="pod ${cls[i]}"><div class="who">${esc(p.name)}</div><div class="pts">${plural(p.score, 'point')}</div><div class="blk ${tint[i]}"><span class="sr">Place </span>${p.rank}</div></div>` : '<div class="pod"></div>').join('')}</div>`;
+  return `<div class="podium">${top.map((p, i) => p ? `<div class="pod ${cls[i]}">${avHtml(p.av, i === 1 ? 'xl' : 'lg')}<div class="who">${esc(p.name)}</div><div class="pts">${plural(p.score, 'point')}</div><div class="blk ${tint[i]}"><span class="sr">Place </span>${p.rank}</div></div>` : '<div class="pod"></div>').join('')}</div>`;
 }
 
 /* ---------------- start ---------------- */
+const JOIN_LABEL = 'Next: pick a picture';
 function showStart(msg) {
   leave();
-  const code = normCode(params.get('code'));
+  const pre = PREFILL; PREFILL = null;
+  const code = pre ? pre.code : normCode(params.get('code'));
   const lastP = LS.get('live-last-player'), lastH = LS.get('live-last-host');
   const fresh = r => r && validCode(r.code) && Date.now() - (r.at || 0) < 12 * 3600 * 1000;
   render('start', `
@@ -364,9 +390,9 @@ function showStart(msg) {
       <label class="fl" for="jcode">Game code</label>
       <input class="txt code-in" id="jcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" value="${validCode(code) ? esc(code) : ''}" placeholder="ABC123">
       <label class="fl" for="jname">Your name</label>
-      <input class="txt" id="jname" autocomplete="nickname" maxlength="20" value="${esc((lastP && lastP.name) || '')}" placeholder="First name or nickname">
+      <input class="txt" id="jname" autocomplete="nickname" maxlength="20" value="${esc(pre ? pre.name : (lastP && lastP.name) || '')}" placeholder="First name or nickname">
       <p class="err" id="jerr" role="alert" hidden></p>
-      <button class="btn" type="submit" id="jgo">Join game</button>
+      <button class="btn" type="submit" id="jgo">${AVS.length ? JOIN_LABEL : 'Join game'}</button>
       ${fresh(lastP) ? `<div class="again"><p class="note">Left a game by accident?</p><button class="btn ghost" type="button" data-act="rejoin" data-role="player">Rejoin ${fmtCode(lastP.code)} as ${esc(lastP.name)}</button></div>` : ''}
     </form>
     <div class="card">
@@ -376,7 +402,7 @@ function showStart(msg) {
       ${fresh(lastH) ? `<div class="again"><p class="note">Closed your game's tab?</p><button class="btn ghost" data-act="rejoin" data-role="host">Return to hosting ${fmtCode(lastH.code)}</button></div>` : ''}
     </div>
   </div>`);
-  if (validCode(code)) { const n = $('#jname'); if (n) n.focus(); }
+  if (validCode(code) && !pre) { const n = $('#jname'); if (n) n.focus(); }
 }
 function joinErr(m) { const e = $('#jerr'); if (e) { e.textContent = m; e.hidden = !m; } }
 async function doJoin() {
@@ -384,27 +410,213 @@ async function doJoin() {
   if (!validCode(code)) return joinErr('Enter the 6-character game code from your host. It uses letters and the numbers 2 to 9.');
   if (!name) return joinErr('Enter a name so your host can see who joined.');
   joinErr('');
-  const btn = $('#jgo'); btn.disabled = true; btn.textContent = 'Joining…';
+  const btn = $('#jgo'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Checking the code…';
   try {
     ME = await identity('player');
-    const st = await db('GET', `games/${code}/pub/status`);
-    if (st == null) throw new LiveErr(404, 'No game uses that code. Check it with your host.');
-    const players = (await db('GET', `games/${code}/pub/players`)) || {};
+    const pub = await db('GET', `games/${code}/pub`);
+    if (pub == null) throw new LiveErr(404, 'No game uses that code. Check it with your host.');
+    const players = pub.players || {};
     if (players[ME.uid]) return enterPlayer(code, players[ME.uid].name); /* this browser is already in the game */
-    if (st !== 'lobby') throw new LiveErr(409, 'That game has already started, so new players can’t join. Ask your host to start another round.');
-    const taken = new Set(Object.values(players).map(p => String(p.name).toLowerCase()));
-    let nm = name;
-    for (let i = 2; taken.has(nm.toLowerCase()); i++) nm = `${name} ${i}`;
-    await db('PUT', `games/${code}/pub/players/${ME.uid}`, { name: nm, score: 0, joinedAt: SV }, true);
-    if (nm !== name) toast(`Someone already has that name, so you’re ${nm}.`, 5000);
-    enterPlayer(code, nm);
+    if (pub.status !== 'lobby') throw new LiveErr(409, STARTED);
+    if (!AVS.length) return await joinWrite(code, name, pub, ''); /* the pictures didn't load: join without one */
+    pickOpen('join', code, name, pub);
   } catch (e) {
-    btn.disabled = false; btn.textContent = 'Join game';
+    btn.disabled = false; btn.textContent = label;
     joinErr(e.status === 404 || e.status === 409 ? e.message
       : e.status === 401 ? 'You can’t join this game right now. It may have just started, or the host removed you.'
       : e.status === 0 ? 'Couldn’t connect. Check your internet connection and try again.'
       : 'Something went wrong. Try again in a moment.');
   }
+}
+const STARTED = 'That game has already started, so new players can’t join. Ask your host to start another round.';
+/* Add this player, and their picture's claim, in one write: the rules accept both or neither. */
+async function joinWrite(code, name, pub, av) {
+  const taken = new Set(Object.values((pub && pub.players) || {}).map(p => String(p.name).toLowerCase()));
+  let nm = name;
+  for (let i = 2; taken.has(nm.toLowerCase()); i++) nm = `${name} ${i}`;
+  const row = { name: nm, score: 0, joinedAt: SV }, up = {};
+  if (av) { row.av = av; up[`avatars/${av}`] = ME.uid; }
+  up[`players/${ME.uid}`] = row;
+  await db('PATCH', `games/${code}/pub`, up, true);
+  if (av) LS.set('live-last-av', av);
+  if (nm !== name) toast(`Someone already has that name, so you’re ${nm}.`, 5000);
+  enterPlayer(code, nm);
+}
+
+/* ---------------- picture picker ---------------- */
+/* Character select: every picture in a grid, pictures other players hold greyed out and live-updated.
+   mode 'join' runs before joining (with its own stream of the game's public node);
+   mode 'change' runs in the lobby on the player's stream. */
+function freePics(pub) {
+  const tk = takenBy(pub), mine = ME && ME.uid;
+  return AVS.filter(a => !tk.has(a.id) || tk.get(a.id) === mine);
+}
+function randomFree(pub, not) {
+  const free = freePics(pub).filter(a => a.id !== not);
+  return free.length ? free[Math.floor(Math.random() * free.length)].id : '';
+}
+function pickOpen(mode, code, name, pub) {
+  PK.mode = mode; PK.code = code; PK.name = name; PK.pub = pub; PK.note = ''; PK.busy = false;
+  const free = new Set(freePics(pub).map(a => a.id)), last = LS.get('live-last-av');
+  const mine = mode === 'change' && myRow() ? myRow().av : '';
+  PK.sel = mine && AVM.has(mine) ? mine : typeof last === 'string' && free.has(last) ? last : randomFree(pub);
+  const join = mode === 'join', groups = [...new Set(AVS.map(a => a.group))];
+  render(join ? 'pick' : 'p-pick', `
+  <div class="topline"><h1 id="pickh">${join ? 'Pick your picture' : 'Change your picture'}</h1><button class="link" data-act="${join ? 'pick-back' : 'pick-cancel'}">${join ? 'Back' : 'Cancel'}</button></div>
+  <p class="lede">${join ? `Joining <b>${fmtCode(code)}</b> as <b>${esc(name)}</b>. ` : ''}Everyone gets their own picture, so ones other players have are greyed out.</p>
+  <div class="avpick" role="radiogroup" aria-labelledby="pickh">${groups.map(g => `
+    <h2 class="avsec">${esc(g)}</h2>
+    <div class="avgrid">${AVS.filter(a => a.group === g).map(a => `<button type="button" class="avopt" role="radio" aria-checked="false" tabindex="-1" data-act="pick" data-av="${esc(a.id)}" title="${esc(a.name)}">${avHtml(a.id)}<span class="sr">${esc(a.name)}</span></button>`).join('')}</div>`).join('')}
+  </div>
+  <div class="go sticky pickbar"><span class="pickme" id="pickav"></span><p id="picksum" aria-live="polite"></p><div class="pickbtns"><button class="btn ghost" data-act="pick-random">Surprise me</button><button class="btn" data-act="${join ? 'pick-join' : 'pick-save'}" id="pickgo">${join ? 'Join game' : 'Use this picture'}</button></div></div>`);
+  pickPaint();
+  if (join) {
+    if (PK.sub) PK.sub.close();
+    PK.sub = listen(`games/${code}/pub`, pickFeed, () => pickFail('That game has ended.'));
+  }
+}
+/* the join-mode stream */
+function pickFeed(pub) {
+  if (PK.mode !== 'join') return;
+  PK.pub = pub;
+  if (!pub) return pickFail('That game has ended.');
+  if (pub.players && pub.players[ME.uid]) { if (PK.busy) return; return enterPlayer(PK.code, pub.players[ME.uid].name); } /* joined from another tab */
+  if (pub.status !== 'lobby') return pickFail(STARTED);
+  pickPaint();
+}
+function pickFail(msg) {
+  PREFILL = { code: PK.code, name: PK.name };
+  showStart(msg);
+}
+/* Update taken pictures, the selection and the bar, in place (no re-render, so focus and scroll stay put). */
+function pickPaint() {
+  const box = APP.querySelector('.avpick');
+  if (!box) return;
+  const tk = takenBy(PK.pub), mine = ME && ME.uid;
+  if (PK.sel && tk.has(PK.sel) && tk.get(PK.sel) !== mine) {
+    PK.note = `Someone just took ${avInfo(PK.sel).name}. Pick another picture.`;
+    PK.sel = '';
+  }
+  let first = null, cur = null;
+  box.querySelectorAll('.avopt').forEach(b => {
+    const id = b.dataset.av, own = tk.get(id), taken = !!own && own !== mine, on = id === PK.sel;
+    b.classList.toggle('taken', taken);
+    b.setAttribute('aria-disabled', String(taken));
+    b.setAttribute('aria-checked', String(on));
+    const label = avInfo(id).name + (taken ? ' (taken)' : '');
+    if (b.lastChild.textContent !== label) b.lastChild.textContent = label;
+    b.tabIndex = -1;
+    if (on) cur = b;
+    if (!taken && !first) first = b;
+  });
+  (cur || first || box.querySelector('.avopt')).tabIndex = 0;
+  const none = !freePics(PK.pub).length;
+  $('#pickav').innerHTML = PK.sel ? avHtml(PK.sel, 'md') : '';
+  $('#picksum').innerHTML = PK.sel ? `<b>${esc(avInfo(PK.sel).name)}</b><small>${PK.mode === 'join' ? 'Your picture' : 'Your new picture'}</small>`
+    : none && PK.mode === 'join' ? 'All the pictures are taken, so you’ll join with a plain profile.'
+    : esc(PK.note || 'Pick a picture, or tap Surprise me.');
+  const go = $('#pickgo');
+  if (go) go.disabled = PK.busy || (!PK.sel && !(none && PK.mode === 'join'));
+  const rnd = APP.querySelector('[data-act=pick-random]');
+  if (rnd) rnd.disabled = none;
+}
+function pickSelect(id) {
+  if (!AVM.has(id)) return;
+  const tk = takenBy(PK.pub);
+  if (tk.has(id) && tk.get(id) !== ME.uid) return;
+  PK.sel = id; PK.note = '';
+  pickPaint();
+}
+function pickRandom() {
+  const id = randomFree(PK.pub, PK.sel);
+  if (!id) return;
+  pickSelect(id);
+  const b = APP.querySelector(`.avopt[data-av="${CSS.escape(id)}"]`);
+  if (b) { b.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); b.focus({ preventScroll: true }); }
+}
+/* Arrow keys move through the pictures that are free: left and right in reading order, up and down by row. */
+function pickMove(from, key) {
+  const open = [...APP.querySelectorAll('.avopt:not(.taken)')];
+  if (!open.length) return;
+  let to = null;
+  if (key === 'Home') to = open[0];
+  else if (key === 'End') to = open[open.length - 1];
+  else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const all = [...APP.querySelectorAll('.avopt')], d = key === 'ArrowRight' ? 1 : -1;
+    for (let j = all.indexOf(from) + d; j >= 0 && j < all.length; j += d) if (!all[j].classList.contains('taken')) { to = all[j]; break; }
+  } else {
+    const r = from.getBoundingClientRect(), cx = r.left + r.width / 2, down = key === 'ArrowDown';
+    const cand = open.map(b => [b, b.getBoundingClientRect()]).filter(([, q]) => (down ? q.top > r.top + 4 : q.top < r.top - 4));
+    if (cand.length) {
+      const top = down ? Math.min(...cand.map(([, q]) => q.top)) : Math.max(...cand.map(([, q]) => q.top));
+      to = cand.filter(([, q]) => Math.abs(q.top - top) < 4)
+        .sort((a, b) => Math.abs(a[1].left + a[1].width / 2 - cx) - Math.abs(b[1].left + b[1].width / 2 - cx))[0][0];
+    }
+  }
+  if (to) { pickSelect(to.dataset.av); to.focus(); }
+}
+async function pickJoin() {
+  if (PK.busy || PK.mode !== 'join') return;
+  const av = PK.sel, none = !freePics(PK.pub).length;
+  if (!av && !none) { PK.note = 'Pick a picture first, or tap Surprise me.'; return pickPaint(); }
+  PK.busy = true; pickPaint();
+  const go = $('#pickgo'); if (go) go.textContent = 'Joining…';
+  try {
+    await joinWrite(PK.code, PK.name, PK.pub, av);
+  } catch (e) {
+    PK.busy = false;
+    if (go) go.textContent = 'Join game';
+    if (e.status === 401) {
+      let pub = null;
+      try { pub = await db('GET', `games/${PK.code}/pub`); } catch (e2) { /* fall through */ }
+      if (!pub) return pickFail('That game has ended.');
+      if (pub.players && pub.players[ME.uid]) return enterPlayer(PK.code, pub.players[ME.uid].name);
+      if (pub.status !== 'lobby') return pickFail(STARTED);
+      const own = takenBy(pub).get(av);
+      if (av && own && own !== ME.uid) { PK.pub = pub; return pickPaint(); } /* someone took it first: pickPaint says so */
+      /* database rules from before pictures existed: join without one rather than not at all */
+      if (av) { try { return await joinWrite(PK.code, PK.name, pub, ''); } catch (e3) { /* removed by the host, or the game closed */ } }
+      return pickFail('You can’t join this game right now. The host may have removed you.');
+    }
+    pickPaint();
+    toast(e.status === 0 ? 'Couldn’t connect. Check your internet connection and try again.' : 'Something went wrong. Try again in a moment.', 6000);
+  }
+}
+/* lobby: swap pictures by releasing the old claim and taking the new one in one write */
+function pickChange() {
+  if (!G || G.status !== 'lobby' || !myRow() || !AVS.length) return;
+  P.picking = true;
+  pickOpen('change', CODE, myRow().name, G);
+}
+async function pickSave() {
+  const me = myRow();
+  if (PK.busy || PK.mode !== 'change' || !me) return;
+  const av = PK.sel;
+  if (!av || av === me.av) return pickClose();
+  const up = { [`avatars/${av}`]: ME.uid, [`players/${ME.uid}/av`]: av };
+  if (me.av && G.avatars && G.avatars[me.av] === ME.uid) up[`avatars/${me.av}`] = null;
+  PK.busy = true; pickPaint();
+  try {
+    await db('PATCH', `games/${CODE}/pub`, up, true);
+    LS.set('live-last-av', av);
+    PK.busy = false;
+    pickClose();
+  } catch (e) {
+    PK.busy = false;
+    if (!P.picking) return; /* the game moved on meanwhile */
+    if (e.status === 401) {
+      let pub = null;
+      try { pub = await db('GET', `games/${CODE}/pub`); } catch (e2) { /* the stream will catch up */ }
+      if (pub && pub.status === 'lobby') { PK.pub = pub; pickPaint(); if (PK.sel) toast('Couldn’t change your picture. Try again.', 5000); }
+      return;
+    }
+    pickPaint();
+    toast(e.status === 0 ? 'Couldn’t connect. Check your internet connection and try again.' : 'Couldn’t change your picture. Try again.', 6000);
+  }
+}
+function pickClose() {
+  P.picking = false; PK.mode = ''; VK = '';
+  if (G) onPub(G);
 }
 async function rejoin(role) {
   const last = LS.get(role === 'host' ? 'live-last-host' : 'live-last-player');
@@ -538,10 +750,15 @@ function hLobby() {
     <div class="plist" id="plist"></div>
     <div class="go sticky"><p id="gosum"></p><button class="btn" data-act="start-game" data-primary id="startbtn">Start game <kbd class="hk">N</kbd></button></div>`);
     say(`Game created. The code is ${spell(CODE)}.`);
+    H.chipsHtml = '';
   }
   const ps = hostPlayers(), list = $('#plist'), had = document.activeElement && list.contains(document.activeElement) ? document.activeElement.dataset.u : '';
-  list.innerHTML = ps.length ? ps.map(p => `<span class="pchip ${p.away ? 'away' : ''}"><span class="pn">${esc(p.name)}</span>${p.away ? '<small>away</small>' : ''}<button class="x" data-act="kick" data-u="${esc(p.uid)}" aria-label="Remove ${esc(p.name)}">${XICON}</button></span>`).join('') : '<p class="note">Waiting for players to join…</p>';
-  if (had) { const b = list.querySelector(`[data-u="${CSS.escape(had)}"]`); if (b) b.focus(); }
+  const html = ps.length ? ps.map(p => `<span class="pchip ${p.away ? 'away' : ''} ${H.chips.has(p.uid) ? '' : 'new'}">${avHtml(p.av, 'sm')}<span class="pn">${esc(p.name)}</span>${p.away ? '<small>away</small>' : ''}<button class="x" data-act="kick" data-u="${esc(p.uid)}" aria-label="Remove ${esc(p.name)}">${XICON}</button></span>`).join('') : '<p class="note">Waiting for players to join…</p>';
+  if (html !== H.chipsHtml) {
+    list.innerHTML = H.chipsHtml = html;
+    if (had) { const b = list.querySelector(`[data-u="${CSS.escape(had)}"]`); if (b) b.focus(); }
+  }
+  ps.forEach(p => H.chips.add(p.uid));
   $('#pcount').textContent = ps.length ? plural(ps.length, 'player') : '';
   $('#gosum').textContent = `${plural(G.pub.total || 0, 'question')}, ${timeLabel(hostSettings().seconds)}.${ps.length ? '' : ' Start once someone has joined.'}`;
   $('#startbtn').disabled = !ps.length;
@@ -701,7 +918,9 @@ async function kick(uid) {
   const p = hostPlayers().find(x => x.uid === uid);
   if (!p) return;
   if (!await ask(`Remove ${esc(p.name)}?`, '<p>They leave this game and can’t rejoin it from the same device.</p>', 'Remove', 'Cancel', true)) return;
-  try { await db('PATCH', `games/${CODE}`, { [`pub/players/${uid}`]: null, [`banned/${uid}`]: true, [`seen/${uid}`]: null }, true); }
+  const up = { [`pub/players/${uid}`]: null, [`banned/${uid}`]: true, [`seen/${uid}`]: null }, cl = (G && G.pub && G.pub.avatars) || {};
+  Object.keys(cl).forEach(id => { if (cl[id] === uid) up[`pub/avatars/${id}`] = null; }); /* free their picture */
+  try { await db('PATCH', `games/${CODE}`, up, true); }
   catch (e) { toast('Couldn’t remove that player. Check your connection.', 6000); }
 }
 async function copyLink() {
@@ -737,6 +956,7 @@ function onPub(pub) {
   if (ROLE !== 'player') return;
   if (!pub) return gameGone();
   if (!myRow()) return removed();
+  if (P.picking && pub.status !== 'lobby') { P.picking = false; PK.mode = ''; }
   const k = pub.qKey;
   /* first sight of a question in this tab (for example after a reload): did I already answer it? */
   if (k && P.ans[k] === undefined && !P.checked[k] && pub.status !== 'lobby') {
@@ -756,12 +976,19 @@ function onPub(pub) {
 }
 function pLobby() {
   stopTick();
-  const key = 'p-lobby-' + (G.round || 1), first = VK !== key;
+  if (P.picking) { PK.pub = G; return pickPaint(); }
+  const key = 'p-lobby-' + (G.round || 1), first = VK !== key, me = myRow();
   if (first) {
     P.ans = {}; P.sent = {}; P.checked = {};
-    render(key, `<div class="center"><div class="marks4" aria-hidden="true">${[0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('')}</div>
-    <h1>You’re in, ${esc(myRow().name)}!</h1><p class="lede">Watch the host’s screen. The first question appears here when the game starts.</p><p class="note" id="pn"></p></div>`);
-    say(`You joined game ${spell(CODE)}. Waiting for the host to start.`);
+    render(key, `<div class="center">${AVS.length ? '<div class="meav" id="meav"></div>' : `<div class="marks4" aria-hidden="true">${[0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('')}</div>`}
+    <h1>You’re in, ${esc(me.name)}!</h1><p class="lede">Watch the host’s screen. The first question appears here when the game starts.</p>
+    ${AVS.length ? '<div class="acts"><button class="btn ghost" data-act="change-av">Change picture</button></div>' : ''}<p class="note" id="pn"></p></div>`);
+    if (P.said !== key) { P.said = key; say(`You joined game ${spell(CODE)}. Waiting for the host to start.`); }
+  }
+  const m = $('#meav');
+  if (m && m.dataset.av !== (me.av || '-')) {
+    m.dataset.av = me.av || '-';
+    m.innerHTML = `${avHtml(me.av, 'xl')}<span class="avname">${esc(avInfo(me.av).name)}</span>`;
   }
   $('#pn').textContent = `${plural(Object.keys(G.players || {}).length, 'player')} in game ${fmtCode(CODE)}`;
 }
@@ -861,7 +1088,7 @@ function pFinal() {
   if (VK === key) return;
   const rk = ranked(playerList(G)), meR = rk.find(x => x.uid === ME.uid) || { rank: rk.length, score: 0 };
   render(key, `
-  <div class="center"><h1>You finished ${ordinal(meR.rank)} of ${rk.length}</h1><p class="lede">${plural(meR.score, 'point')}</p></div>
+  <div class="center">${meR.rank > 3 && AVS.length ? `<div class="meav">${avHtml(meR.av, 'lg')}</div>` : ''}<h1>You finished ${ordinal(meR.rank)} of ${rk.length}</h1><p class="lede">${plural(meR.score, 'point')}</p></div>
   ${podium(rk)}
   <div class="center"><p class="lede">Keep studying the topics you missed in practice mode.</p>
   <div class="acts"><a class="btn ghost" href="/">Practice questions</a></div>
@@ -1077,6 +1304,13 @@ document.addEventListener('click', async e => {
     case 'kick': return kick(b.dataset.u);
     case 'copy-link': return copyLink();
     case 'ans': return answer(+b.dataset.p);
+    case 'pick': if (b.getAttribute('aria-disabled') !== 'true') { pickSelect(b.dataset.av); b.focus(); } return;
+    case 'pick-random': return pickRandom();
+    case 'pick-join': return pickJoin();
+    case 'pick-back': return pickFail('');
+    case 'pick-save': return pickSave();
+    case 'pick-cancel': return pickClose();
+    case 'change-av': return pickChange();
     case 'modal-yes': return closeModal(true);
     case 'modal-no': return closeModal(false);
   }
@@ -1090,6 +1324,8 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('keydown', e => {
+  const opt = e.target && e.target.closest && e.target.closest('.avopt');
+  if (opt && !e.metaKey && !e.ctrlKey && !e.altKey && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) { e.preventDefault(); return pickMove(opt, e.key); }
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   if ($('#modal').classList.contains('on')) { if (e.key === 'Escape') closeModal(false); return; }
   const t = e.target;
@@ -1104,9 +1340,10 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (SUB) SUB.wake();
+  if (PK.sub) PK.sub.wake();
   beat();
 });
-window.addEventListener('online', () => { if (SUB) SUB.wake(); });
+window.addEventListener('online', () => { if (SUB) SUB.wake(); if (PK.sub) PK.sub.wake(); });
 
 /* ---------------- boot ---------------- */
 $('#marks').innerHTML = [0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('');
