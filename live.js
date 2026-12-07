@@ -96,7 +96,8 @@ const AVS = (Array.isArray(window.LIVE_AVATARS) ? window.LIVE_AVATARS : []).filt
 const AVM = new Map(AVS.map(a => [a.id, a]));
 const AV_PLAIN = 'plain-profile'; /* shown for players without a picture (or with an id this page doesn't know) */
 const PLAIN_SVG = '<rect width="64" height="64" fill="#d5dbe1"/><circle cx="32" cy="25" r="11.6" fill="#fff"/><path d="M9 64 C11 47 21 40.6 32 40.6 C43 40.6 53 47 55 64 Z" fill="#fff"/>';
-const avInfo = id => AVM.get(id) || AVM.get(AV_PLAIN) || { id: AV_PLAIN, name: 'Plain Profile', svg: PLAIN_SVG };
+const retiredAvatars = new Map((window.RETIRED_AVATARS || []).map(a => [a.id, a]));
+const avInfo = id => AVM.get(id) || retiredAvatars.get(id) || AVM.get(AV_PLAIN) || { id: AV_PLAIN, name: 'Plain Profile', svg: PLAIN_SVG };
 function avHtml(id, cls) {
   const a = avInfo(id);
   return `<span class="av ${cls || ''}" aria-hidden="true">${a.svg ? `<svg viewBox="0 0 64 64" focusable="false">${a.svg}</svg>` : ''}</span>`;
