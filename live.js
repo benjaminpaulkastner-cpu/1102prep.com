@@ -762,7 +762,7 @@ function hLobby() {
     <div class="topline"><h1>Join this game</h1><button class="link" data-act="end-game">End game</button></div>
     <div class="joinbox">
       <div>
-        <p class="jhow">Go to <b>${esc(location.host || '1102prep.com')}/live</b> and enter</p>
+        <p class="jhow">Go to <b>${esc(new URL(ORIGIN).host)}/live</b> and enter</p>
         <p class="code"><span aria-hidden="true">${fmtCode(CODE)}</span><span class="sr">Game code ${spell(CODE)}</span></p>
         <div class="mini"><button class="btn ghost" data-act="copy-link">Copy join link</button></div>
       </div>
