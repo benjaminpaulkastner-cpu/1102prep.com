@@ -33,15 +33,15 @@
    COLOUR white or near-black ground, ink text, tile red/blue/yellow/green; plain green and red only mean right and wrong
    TYPE Montserrat 800 for display and tiles, Nunito Sans for reading
    LAYOUT one column up to 980px; tiles 2x2 on laptop and stacked on phone; status strip on top, J/K bar under feedback */
-:root{--bg:#fff;--ink:#17181c;--muted:#5a5d66;--line:#e3e3e8;--panel:#f4f4f7;--panel2:#e9e9ee;--red:#c8102e;--blue:#1b5fc7;--yellow:#d89e00;--yink:#fff;--green:#1e7b34;--ok:#1a7a33;--bad:#c0262d;--okbg:#e6f4ea;--badbg:#fbe8e9;--btn:#17181c;--btnink:#fff;--shadow:0 4px 0 rgba(0,0,0,.22);color-scheme:light}
+:root{--bg:#fff;--ink:#17181c;--muted:#5a5d66;--line:#e3e3e8;--panel:#f4f4f7;--panel2:#e9e9ee;--red:#c8102e;--blue:#1b5fc7;--yellow:#d89e00;--yink:#17181c;--green:#1e7b34;--ok:#1a7a33;--bad:#c0262d;--okbg:#e6f4ea;--badbg:#fbe8e9;--btn:#17181c;--btnink:#fff;--shadow:0 4px 0 rgba(0,0,0,.22);color-scheme:light}
 :root[data-theme=dark]{--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-html{height:100%}
+html{height:100%;scroll-padding-bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 h1,h2,h3,.disp{font-family:Montserrat,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1}
-h1{font-size:clamp(30px,5vw,44px);font-weight:800;margin:0 0 8px;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px);font-weight:800;margin:0 0 8px;text-wrap:balance;overflow-wrap:anywhere}
 h2{font-size:24px;font-weight:800;margin:0 0 12px}
 h3{font-size:15px;font-weight:700;margin:0 0 4px}
 button{font:inherit;color:inherit}
@@ -167,6 +167,8 @@ kbd{font:700 12px Montserrat,sans-serif;border:1.5px solid currentColor;border-r
 .tiles.picked .tile:not(.sel){opacity:.7}
 .tile[disabled]{cursor:default}
 @media (hover:none){.tile kbd,.hk{display:none}}
+@media (hover:hover){.tiles .tile:has(> kbd){padding-right:40px}}
+@media (hover:none){.why .src{line-height:1.35}.why .src .sep{display:none}.why .src a{display:flex;align-items:center;min-height:44px;width:fit-content}}
 .fb{margin-top:18px;border-radius:16px;border:2px solid var(--line);padding:18px 20px}
 .banner{display:flex;align-items:center;gap:10px;font:800 22px Montserrat,sans-serif;margin-bottom:10px;flex-wrap:wrap}
 .banner .pts{font-size:16px;background:var(--okbg);color:var(--ok);border-radius:99px;padding:2px 12px}
@@ -251,6 +253,7 @@ body.on-home .home-only{display:block}
   .go.sticky p{flex:1 1 140px;font-size:15px}
   .seg.seg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--line);width:100%}
   .seg.seg-grid button{border-right:0;padding:10px 8px}
+  .seg.seg-grid button:last-child:nth-child(odd){grid-column:1/-1}
   main.wrap{padding-top:16px}
   .modes{grid-template-columns:minmax(0,1fr);gap:10px;margin:16px 0}
   .mode{min-height:84px;padding:16px}
@@ -314,6 +317,7 @@ body.on-home .home-only{display:block}
   .fcard .face{padding:16px 18px 14px;min-height:clamp(240px,46vh,390px)}
   .fcnav .fcarrow{flex:0 0 56px;padding:0}
   .fcnav .fcarrow .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .fcnav .hk{display:none}
   .fcctl{padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:560px){.bar{gap:8px}.brand{gap:8px}.brand .wm{font-size:17px}.nav{gap:4px}.nav button,.nav a{padding:6px 9px;font-size:13.5px}}
@@ -399,7 +403,7 @@ function srcLine(q) {
     if (s && typeof s.t === 'string' && typeof s.u === 'string' && /^https:\/\/[^\s"<>]+$/i.test(s.u) && !seen.has(s.u + s.t)) { seen.add(s.u + s.t); ok.push(s); }
   });
   if (!ok.length) return '';
-  return `<p class="src"><b>Sources:</b> ${ok.map(s => `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)}${SRCK[s.k] ? ` <small>(${SRCK[s.k]})</small>` : ''}</a>`).join(' · ')}</p>`;
+  return `<p class="src"><b>Sources:</b> ${ok.map(s => `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)}${SRCK[s.k] ? ` <small>(${SRCK[s.k]})</small>` : ''}</a>`).join('<span class="sep" aria-hidden="true"> · </span>')}</p>`;
 }
 const shape = (i, cls) => `<svg class="sh ${cls || ''}" viewBox="0 0 40 40" aria-hidden="true">${SHAPES[i]}</svg>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -758,7 +762,7 @@ function rXintro() {
     <li>Your place is saved, so you can close the page and resume later.</li>
   </ul>
   <h2 style="margin-top:20px">Questions per topic</h2>
-  <div class="rows">${TOPICS.map(x => `<div class="row"><div class="nm">${esc(x.n)}</div><div class="meter"><i style="width:${Math.round(x.count * 0.6) / 18 * 100}%"></i></div><div class="v">${Math.round(x.count * EXAM_N / QS.length)}</div></div>`).join('')}</div>
+  <div class="rows">${TOPICS.map(x => `<div class="row"><div class="nm">${esc(x.n)}</div><div class="meter"><i style="width:${Math.round(x.count * EXAM_N / QS.length) / 18 * 100}%"></i></div><div class="v">${Math.round(x.count * EXAM_N / QS.length)}</div></div>`).join('')}</div>
   <div class="go" style="margin-top:22px">${ex ? `<p>You have an exam in progress: ${Object.keys(ex.ans).length} of ${ex.ids.length} answered, ${fmtT(EXAM_SECS - ex.el)} left.</p><button class="btn" data-act="exam-resume">Resume</button><button class="btn ghost" data-act="exam-discard">Discard and start over</button>` : `<p>Ready when you are. Set aside up to three hours.</p><button class="btn" data-act="exam-start">Start the exam</button>`}</div>`;
 }
 function newExam() {
@@ -778,9 +782,9 @@ function rExam() {
   <div class="prog" aria-hidden="true"><i style="width:${pc(answered, ex.ids.length)}%"></i></div>
   <div class="exbar"><button class="btn ghost" data-act="exam-pause">${ex.paused ? 'Resume clock' : 'Pause'}</button><button class="btn ghost" data-act="exam-grid">All questions</button><button class="btn" data-act="exam-submit">Submit exam</button></div>
   <div class="pause">${ex.paused ? `<div class="pausecover"><div><h2>Paused</h2><p class="lede">The clock is stopped and the question is hidden.</p><button class="btn" data-act="exam-pause">Resume</button></div></div>` : ''}
-  <div class="qcard"><p id="xq">${esc(q.q)}</p></div>
-  <div class="tiles ${a !== undefined ? 'picked' : ''}" id="xtiles" role="group" aria-labelledby="xq">${ord.map((o, p) => `<button class="tile t${p} ${a === o ? 'sel' : ''}" data-act="xans" data-p="${p}" aria-pressed="${a === o}" aria-label="${SHN[p]}, key ${p + 1}: ${esc(q.o[o])}">${shape(p)}<span class="tx">${esc(q.o[o])}</span><kbd>${p + 1}</kbd></button>`).join('')}</div></div>
-  <div class="exnav"><button class="btn ghost" data-act="exam-prev" ${ex.i ? '' : 'disabled'}>Previous</button><button class="btn ${ex.flag[id] ? 'flagged' : 'ghost'}" data-act="exam-flag" aria-pressed="${!!ex.flag[id]}">${ex.flag[id] ? 'Flagged' : 'Flag for review'} <kbd class="hk">F</kbd></button>${ex.i < ex.ids.length - 1 ? '<button class="btn" data-act="exam-next">Next</button>' : '<button class="btn" data-act="exam-submit">Finish and submit</button>'}</div>`;
+  <div class="qcard"${ex.paused ? ' inert aria-hidden="true"' : ''}><p id="xq">${esc(q.q)}</p></div>
+  <div class="tiles ${a !== undefined ? 'picked' : ''}" id="xtiles" role="group" aria-labelledby="xq"${ex.paused ? ' inert aria-hidden="true"' : ''}>${ord.map((o, p) => `<button class="tile t${p} ${a === o ? 'sel' : ''}" data-act="xans" data-p="${p}" aria-pressed="${a === o}" aria-label="${SHN[p]}, key ${p + 1}: ${esc(q.o[o])}">${shape(p)}<span class="tx">${esc(q.o[o])}</span><kbd>${p + 1}</kbd></button>`).join('')}</div></div>
+  <div class="exnav"><button class="btn ghost" data-act="exam-prev" ${ex.paused || !ex.i ? 'disabled' : ''}>Previous</button><button class="btn ${ex.flag[id] ? 'flagged' : 'ghost'}" data-act="exam-flag" aria-pressed="${!!ex.flag[id]}"${ex.paused ? ' disabled' : ''}>${ex.flag[id] ? 'Flagged' : 'Flag for review'} <kbd class="hk">F</kbd></button>${ex.i < ex.ids.length - 1 ? `<button class="btn" data-act="exam-next"${ex.paused ? ' disabled' : ''}>Next</button>` : `<button class="btn" data-act="exam-submit"${ex.paused ? ' disabled' : ''}>Finish and submit</button>`}</div>`;
   if (!exT) examClockStart();
 }
 function examClockStart() { examClockStop(); exLast = performance.now(); exT = setInterval(examTick, 500); }

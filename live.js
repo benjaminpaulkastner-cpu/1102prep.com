@@ -25,13 +25,16 @@ const CFG = {
 };
 const params = new URLSearchParams(location.search);
 /* local testing only: on localhost, ?fb=http://localhost:PORT points the page at a stand-in for Firebase */
+let FB_PARAM = '';
 {
   const fb = params.get('fb') || '';
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(fb)) {
     CFG.db = fb + '/db'; CFG.auth = fb + '/auth/v1'; CFG.token = fb + '/token/v1';
+    FB_PARAM = fb;
   }
 }
 const SITE = 'https://1102prep.com';
+const ORIGIN = (location.protocol === 'http:' || location.protocol === 'https:') ? location.origin : SITE;
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* no 0/O, 1/I/L */
 const COUNTS = [10, 15, 20, 25];
 const TIMES = [20, 30, 45, 60, 0];
@@ -69,7 +72,7 @@ const spell = c => c.split('').join(' ');
 const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const validCode = c => typeof c === 'string' && c.length === 6 && [...c].every(ch => CODE_ABC.includes(ch));
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
-const joinUrl = () => `${SITE}/live?code=${CODE}`;
+const joinUrl = () => `${ORIGIN}/live?code=${CODE}${FB_PARAM ? '&fb=' + encodeURIComponent(FB_PARAM) : ''}`;
 const timeLabel = s => s ? `${s} seconds a question` : 'no timer';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const say = t => { const l = $('#live'); l.textContent = ''; setTimeout(() => { l.textContent = t; }, 40); };
@@ -92,7 +95,8 @@ const LS = store('l'), SS = store('s');
 const AVS = (Array.isArray(window.LIVE_AVATARS) ? window.LIVE_AVATARS : []).filter(a => a && typeof a.id === 'string' && typeof a.svg === 'string');
 const AVM = new Map(AVS.map(a => [a.id, a]));
 const AV_PLAIN = 'plain-profile'; /* shown for players without a picture (or with an id this page doesn't know) */
-const avInfo = id => AVM.get(id) || AVM.get(AV_PLAIN) || { id: '', name: 'Player', svg: '' };
+const PLAIN_SVG = '<rect width="64" height="64" fill="#d5dbe1"/><circle cx="32" cy="25" r="11.6" fill="#fff"/><path d="M9 64 C11 47 21 40.6 32 40.6 C43 40.6 53 47 55 64 Z" fill="#fff"/>';
+const avInfo = id => AVM.get(id) || AVM.get(AV_PLAIN) || { id: AV_PLAIN, name: 'Plain Profile', svg: PLAIN_SVG };
 function avHtml(id, cls) {
   const a = avInfo(id);
   return `<span class="av ${cls || ''}" aria-hidden="true">${a.svg ? `<svg viewBox="0 0 64 64" focusable="false">${a.svg}</svg>` : ''}</span>`;
@@ -327,12 +331,12 @@ function stopAll() {
 function leave() { SS.del('live-session'); stopAll(); }
 
 /* ---------------- screens ---------------- */
-function render(key, html) {
+function render(key, html, noScroll) {
   VK = key;
   APP.innerHTML = html;
   const h = APP.querySelector('h1');
-  if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
-  window.scrollTo(0, 0);
+  if (h && !noScroll) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  if (!noScroll) window.scrollTo(0, 0);
 }
 function ringHtml(c) {
   return `<div class="ring ${c && c.endsAt ? '' : 'off'}" id="ring" aria-hidden="true"><svg viewBox="0 0 52 52"><circle class="bg" cx="26" cy="26" r="22"/><circle class="fg" id="ringfg" cx="26" cy="26" r="22" stroke-dasharray="138.2" stroke-dashoffset="0"/></svg><b id="ringn"></b></div>`;
@@ -367,9 +371,9 @@ function ranked(list) {
 function lbList(rows, meUid, showGain) {
   return `<ol class="lb">${rows.map(p => p.gap ? '<li class="gap" aria-hidden="true">⋯</li>' : `<li class="${p.uid === meUid ? 'me' : ''}"><span class="rk"><span class="sr">Place </span>${p.rank}</span>${avHtml(p.av, 'sm')}<span class="nm">${esc(p.name)}${p.uid === meUid ? ' <span class="sr">(you)</span>' : ''}</span><span class="sc">${p.score.toLocaleString()}${showGain && p.last ? `<small>+${p.last.toLocaleString()}</small>` : ''}</span></li>`).join('')}</ol>`;
 }
-function podium(r) {
+function podium(r, meUid) {
   const top = [r[1], r[0], r[2]], cls = ['p2', 'p1', 'p3'], tint = ['t1', 't2', 't0'];
-  return `<div class="podium">${top.map((p, i) => p ? `<div class="pod ${cls[i]}">${avHtml(p.av, i === 1 ? 'xl' : 'lg')}<div class="who">${esc(p.name)}</div><div class="pts">${plural(p.score, 'point')}</div><div class="blk ${tint[i]}"><span class="sr">Place </span>${p.rank}</div></div>` : '<div class="pod"></div>').join('')}</div>`;
+  return `<div class="podium">${top.map((p, i) => p ? `<div class="pod ${cls[i]}${p.uid === meUid ? ' me' : ''}">${avHtml(p.av, i === 1 ? 'xl' : 'lg')}<div class="who">${esc(p.name)}${p.uid === meUid ? ' <span class="sr">(you)</span>' : ''}</div><div class="pts">${plural(p.score, 'point')}</div><div class="blk ${tint[i]}"><span class="sr">Place </span>${p.rank}</div></div>` : '<div class="pod"></div>').join('')}</div>`;
 }
 
 /* ---------------- start ---------------- */
@@ -509,7 +513,8 @@ function pickPaint() {
     if (on) cur = b;
     if (!taken && !first) first = b;
   });
-  (cur || first || box.querySelector('.avopt')).tabIndex = 0;
+  const firstAv = cur || first || box.querySelector('.avopt');
+  if (firstAv) firstAv.tabIndex = 0;
   const none = !freePics(PK.pub).length;
   $('#pickav').innerHTML = PK.sel ? avHtml(PK.sel, 'md') : '';
   $('#picksum').innerHTML = PK.sel ? `<b>${esc(avInfo(PK.sel).name)}</b><small>${PK.mode === 'join' ? 'Your picture' : 'Your new picture'}</small>`
@@ -564,8 +569,6 @@ async function pickJoin() {
   try {
     await joinWrite(PK.code, PK.name, PK.pub, av);
   } catch (e) {
-    PK.busy = false;
-    if (go) go.textContent = 'Join game';
     if (e.status === 401) {
       let pub = null;
       try { pub = await db('GET', `games/${PK.code}/pub`); } catch (e2) { /* fall through */ }
@@ -573,11 +576,24 @@ async function pickJoin() {
       if (pub.players && pub.players[ME.uid]) return enterPlayer(PK.code, pub.players[ME.uid].name);
       if (pub.status !== 'lobby') return pickFail(STARTED);
       const own = takenBy(pub).get(av);
-      if (av && own && own !== ME.uid) { PK.pub = pub; return pickPaint(); } /* someone took it first: pickPaint says so */
+      if (av && own && own !== ME.uid) {
+        PK.busy = false;
+        if (go) go.textContent = 'Join game';
+        PK.pub = pub;
+        return pickPaint();
+      } /* someone took it first: pickPaint says so */
       /* database rules from before pictures existed: join without one rather than not at all */
-      if (av) { try { return await joinWrite(PK.code, PK.name, pub, ''); } catch (e3) { /* removed by the host, or the game closed */ } }
+      if (av) {
+        try {
+          await joinWrite(PK.code, PK.name, pub, '');
+          toast('Picture couldn’t be saved (database rules update needed); joined with a plain profile.', 6000);
+          return;
+        } catch (e3) { /* removed by the host, or the game closed */ }
+      }
       return pickFail('You can’t join this game right now. The host may have removed you.');
     }
+    PK.busy = false;
+    if (go) go.textContent = 'Join game';
     pickPaint();
     toast(e.status === 0 ? 'Couldn’t connect. Check your internet connection and try again.' : 'Something went wrong. Try again in a moment.', 6000);
   }
@@ -596,6 +612,7 @@ async function pickSave() {
   const up = { [`avatars/${av}`]: ME.uid, [`players/${ME.uid}/av`]: av };
   if (me.av && G.avatars && G.avatars[me.av] === ME.uid) up[`avatars/${me.av}`] = null;
   PK.busy = true; pickPaint();
+  const go = $('#pickgo'); if (go) go.textContent = 'Saving…';
   try {
     await db('PATCH', `games/${CODE}/pub`, up, true);
     LS.set('live-last-av', av);
@@ -604,10 +621,12 @@ async function pickSave() {
   } catch (e) {
     PK.busy = false;
     if (!P.picking) return; /* the game moved on meanwhile */
+    if (go && document.contains(go)) go.textContent = 'Use this picture';
     if (e.status === 401) {
       let pub = null;
       try { pub = await db('GET', `games/${CODE}/pub`); } catch (e2) { /* the stream will catch up */ }
       if (pub && pub.status === 'lobby') { PK.pub = pub; pickPaint(); if (PK.sel) toast('Couldn’t change your picture. Try again.', 5000); }
+      else pickPaint();
       return;
     }
     pickPaint();
@@ -629,6 +648,8 @@ async function resume(role, code) {
   try {
     ME = await identity(role);
     if (role === 'host') {
+      const pub = await db('GET', `games/${code}/pub`);
+      if (!pub) { LS.del('live-last-host'); return showStart('That game has ended.'); }
       let host = null;
       try { host = await db('GET', `games/${code}/hostUid`); } catch (e) { if (e.status !== 401) throw e; }
       if (host !== ME.uid) { LS.del('live-last-host'); return showStart('That game has ended.'); }
@@ -667,8 +688,8 @@ function rSetup(focusSel) {
   <div class="field"><h3>How many questions</h3>${seg('count', COUNTS, COUNTS.map(String), 'How many questions')}</div>
   <div class="field"><h3>Time per question</h3>${seg('seconds', TIMES, ['20 seconds', '30 seconds', '45 seconds', '60 seconds', 'No timer'], 'Time per question')}
     <p class="note">A correct answer earns 500 points plus up to 500 more for speed. With no timer, every correct answer earns 1,000.</p></div>
-  <div class="go sticky"><p>${n ? `${plural(n, 'question')} from ${tn}, ${timeLabel(HS.seconds)}.${n < HS.count ? ` These topics have only ${pool}.` : ''}` : 'Pick at least one topic.'}</p><button class="btn" data-act="create" ${n ? '' : 'disabled'}>Create game</button></div>`);
-  if (focusSel) { const f = APP.querySelector(focusSel); if (f) f.focus(); }
+  <div class="go sticky"><p>${n ? `${plural(n, 'question')} from ${tn}, ${timeLabel(HS.seconds)}.${n < HS.count ? ` These topics have only ${pool}.` : ''}` : 'Pick at least one topic.'}</p><button class="btn" data-act="create" ${n ? '' : 'disabled'}>Create game</button></div>`, !!focusSel);
+  if (focusSel) { const f = APP.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
 }
 function saveSetup() { LS.set('live-setup', { topics: HS.topics, count: HS.count, seconds: HS.seconds }); }
 
@@ -740,7 +761,7 @@ function hLobby() {
     <div class="topline"><h1>Join this game</h1><button class="link" data-act="end-game">End game</button></div>
     <div class="joinbox">
       <div>
-        <p class="jhow">Go to <b>1102prep.com/live</b> and enter</p>
+        <p class="jhow">Go to <b>${esc(location.host || '1102prep.com')}/live</b> and enter</p>
         <p class="code"><span aria-hidden="true">${fmtCode(CODE)}</span><span class="sr">Game code ${spell(CODE)}</span></p>
         <div class="mini"><button class="btn ghost" data-act="copy-link">Copy join link</button></div>
       </div>
@@ -761,7 +782,7 @@ function hLobby() {
   ps.forEach(p => H.chips.add(p.uid));
   $('#pcount').textContent = ps.length ? plural(ps.length, 'player') : '';
   $('#gosum').textContent = `${plural(G.pub.total || 0, 'question')}, ${timeLabel(hostSettings().seconds)}.${ps.length ? '' : ' Start once someone has joined.'}`;
-  $('#startbtn').disabled = !ps.length;
+  $('#startbtn').disabled = H.busy || !ps.length;
 }
 function hQuestion() {
   const p = G.pub, c = p.current || {}, key = 'h-q-' + p.qKey;
@@ -793,6 +814,8 @@ function hostTick() {
 async function startQuestion(i) {
   if (H.busy || !G || !G.pub) return;
   H.busy = true;
+  const btn = APP.querySelector('[data-act=start-game], [data-act=next]'), old = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = i === 0 ? 'Starting…' : 'Loading…'; }
   try {
     const q = BANK.by[hostIds()[i]];
     if (!q) throw new LiveErr(404, 'question');
@@ -801,6 +824,7 @@ async function startQuestion(i) {
     if (secs) cur.endsAt = Math.round(sNow() + LAG + secs * 1000);
     await db('PATCH', `games/${CODE}/pub`, { status: 'question', qIndex: i, qKey: `r${G.pub.round || 1}q${i}`, current: cur, reveal: null }, true);
   } catch (e) {
+    if (btn && document.contains(btn)) { btn.disabled = i === 0 ? !hostPlayers().length : false; btn.innerHTML = old; }
     toast(e.status === 404 ? 'That question is missing from the bank. Start a new game.' : 'Couldn’t start the question. Check your connection and try again.', 6000);
   } finally { H.busy = false; }
 }
@@ -808,10 +832,15 @@ async function startQuestion(i) {
 async function closeQuestion() {
   if (H.closing || !G || !G.pub || G.pub.status !== 'question') return;
   H.closing = true;
+  const btn = APP.querySelector('[data-act=close-q]'), old = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Closing…'; }
   try {
     await db('PATCH', `games/${CODE}/pub`, { status: 'reveal' }, true);
     await finishReveal(G.pub.qKey);
-  } catch (e) { toast('Couldn’t reach the game. Check your connection.', 6000); }
+  } catch (e) {
+    if (btn && document.contains(btn)) { btn.disabled = false; btn.innerHTML = old; }
+    toast('Couldn’t reach the game. Check your connection.', 6000);
+  }
   finally { H.closing = false; }
 }
 async function finishReveal(qKey) {
@@ -854,12 +883,12 @@ function hReveal() {
   <h1 class="sr">Answer for question ${p.qIndex + 1}</h1>
   <div class="qcard"><p>${esc(c.text)}</p></div>
   <div class="chart" role="img" aria-label="Answers: ${counts.map((n, i) => `${SHN[i]} ${n}`).join(', ')}">
-    <div class="cbars">${counts.map((n, i) => `<div class="cbar ${i === r.correct ? 'ok' : 'no'}" title="${SHN[i]}: ${plural(n, 'answer')}"><b>${n}</b><i class="t${i}" style="height:${Math.round(n / max * 100)}%"></i></div>`).join('')}</div>
+    <div class="cbars">${counts.map((n, i) => `<div class="cbar ${i === r.correct ? 'ok' : 'no'}" title="${SHN[i]}: ${plural(n, 'answer')}"><b>${n}</b><span class="cbar-track"><i class="t${i}" style="height:${Math.round(n / max * 100)}%"></i></span></div>`).join('')}</div>
     <div class="ckeys" aria-hidden="true">${counts.map((n, i) => `<span class="${i === r.correct ? 'ok' : ''}">${shape(i, 'c' + i)}${i === r.correct ? 'Correct' : ''}</span>`).join('')}</div>
   </div>
   <ol class="tiles static" aria-label="Answer choices with how many picked each">${(c.options || []).map((o, i) => `<li class="tile t${i} ${i === r.correct ? 'right' : 'out'}">${shape(i, i === r.correct ? '' : 'c' + i)}<span class="tx"><span class="sr">${i === r.correct ? 'Correct answer. ' : ''}${SHN[i]}: </span>${esc(o)}</span><span class="cnt"><span class="sr">picked by </span>${counts[i]}</span></li>`).join('')}</ol>
   ${r.explanation || srcList(r.src).length ? `<div class="fb"><div class="why r"><b>Why</b>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div></div>` : ''}
-  <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk">N</kbd></button></div>`);
+  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk">N</kbd></button></div>`);
   say(`The answer is ${c.options[r.correct]}. ${plural(right, 'player')} got it right.`);
 }
 function hBoard() {
@@ -871,7 +900,7 @@ function hBoard() {
   <div class="topline"><h1>Leaderboard</h1><span class="note">After question ${p.qIndex + 1} of ${p.total}</span></div>
   ${r.length ? lbList(r.slice(0, 5), '', true) : '<p class="lede">No players.</p>'}
   ${r.length > 5 ? `<p class="note">${plural(r.length - 5, 'more player')} not shown.</p>` : ''}
-  <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="${last ? 'final' : 'next'}" data-primary>${last ? 'Final results' : 'Next question'} <kbd class="hk">N</kbd></button></div>`);
+  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="${last ? 'final' : 'next'}" data-primary>${last ? 'Final results' : 'Next question'} <kbd class="hk">N</kbd></button></div>`);
   if (r[0]) say(`${r[0].name} leads with ${plural(r[0].score, 'point')}.`);
 }
 function hFinal() {
@@ -883,27 +912,40 @@ function hFinal() {
   <div class="topline"><h1>Final results</h1><span class="note">${plural(G.pub.total || 0, 'question')}</span></div>
   ${r.length ? podium(r) : '<p class="lede">No players.</p>'}
   ${r.length > 3 ? `<h2>Everyone</h2>${lbList(r)}` : ''}
-  <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="again" data-primary>Play again with the same players</button></div>`);
+  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="again" data-primary>Play again with the same players</button></div>`);
   if (r[0]) say(`Final results. ${r[0].name} wins with ${plural(r[0].score, 'point')}.`);
 }
 async function setStatus(s) {
   if (H.busy) return;
   H.busy = true;
+  const btn = APP.querySelector(`[data-act=${s === 'board' ? 'show-board' : 'final'}]`), old = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
   try { await db('PATCH', `games/${CODE}/pub`, { status: s }, true); }
-  catch (e) { toast('Couldn’t reach the game. Check your connection.', 6000); }
+  catch (e) {
+    if (btn && document.contains(btn)) { btn.disabled = false; btn.innerHTML = old; }
+    toast('Couldn’t reach the game. Check your connection.', 6000);
+  }
   finally { H.busy = false; }
 }
 async function playAgain() {
   if (H.busy) return;
   H.busy = true;
+  const btn = APP.querySelector('[data-act=again]'), old = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Starting new round…'; }
   try {
     const s = hostSettings(), n = Math.max(1, s.count || HS.count);
     const ids = pickQuestions(Array.isArray(s.topics) && s.topics.length ? s.topics : BANK.topics.map(t => t.k), n, new Set(hostIds()));
     const up = { 'pub/status': 'lobby', 'pub/round': (G.pub.round || 1) + 1, 'pub/qIndex': 0, 'pub/total': ids.length, 'pub/qKey': null, 'pub/current': null, 'pub/reveal': null, 'host/questionIds': ids, 'host/settings/count': ids.length, answers: null };
     Object.keys(G.pub.players || {}).forEach(uid => { up[`pub/players/${uid}/score`] = 0; up[`pub/players/${uid}/last`] = null; });
     await db('PATCH', `games/${CODE}`, up, true);
-  } catch (e) { toast('Couldn’t start a new round. Check your connection.', 6000); }
-  finally { H.busy = false; }
+  } catch (e) {
+    if (btn && document.contains(btn)) { btn.disabled = false; btn.innerHTML = old; }
+    toast('Couldn’t start a new round. Check your connection.', 6000);
+  }
+  finally {
+    H.busy = false;
+    if (ROLE === 'host' && G && G.pub && G.pub.status === 'lobby') hLobby();
+  }
 }
 async function endGame() {
   if (!await ask('End this game?', '<p>Everyone goes back to the start screen and the game is deleted. This can’t be undone.</p>', 'End game', 'Keep playing', true)) return;
@@ -960,10 +1002,15 @@ function onPub(pub) {
   const k = pub.qKey;
   /* first sight of a question in this tab (for example after a reload): did I already answer it? */
   if (k && P.ans[k] === undefined && !P.checked[k] && pub.status !== 'lobby') {
-    P.checked[k] = true;
+    P.checked[k] = 'pending';
     db('GET', `games/${CODE}/answers/${k}/${ME.uid}`).then(a => {
-      if (a && typeof a.pos === 'number' && P.ans[k] === undefined) { P.ans[k] = a.pos; P.sent[k] = true; VK = ''; onPub(G); }
-    }).catch(() => { /* not critical */ });
+      P.checked[k] = 'done';
+      if (a && typeof a.pos === 'number' && P.ans[k] === undefined) { P.ans[k] = a.pos; P.sent[k] = true; }
+      if (ROLE === 'player' && G && G.qKey === k && (G.status === 'reveal' || (a && typeof a.pos === 'number'))) { VK = ''; onPub(G); }
+    }).catch(() => {
+      P.checked[k] = 'done';
+      if (ROLE === 'player' && G && G.qKey === k && G.status === 'reveal') { VK = ''; onPub(G); }
+    });
   }
   if (OFF_RTT === Infinity && pub.current && pub.current.startedAt && pub.status === 'question') OFF = pub.current.startedAt + 150 - Date.now();
   switch (pub.status) {
@@ -980,7 +1027,7 @@ function pLobby() {
   const key = 'p-lobby-' + (G.round || 1), first = VK !== key, me = myRow();
   if (first) {
     P.ans = {}; P.sent = {}; P.checked = {};
-    render(key, `<div class="center">${AVS.length ? '<div class="meav" id="meav"></div>' : `<div class="marks4" aria-hidden="true">${[0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('')}</div>`}
+    render(key, `<div class="center"><div class="meav" id="meav"></div>
     <h1>You’re in, ${esc(me.name)}!</h1><p class="lede">Watch the host’s screen. The first question appears here when the game starts.</p>
     ${AVS.length ? '<div class="acts"><button class="btn ghost" data-act="change-av">Change picture</button></div>' : ''}<p class="note" id="pn"></p></div>`);
     if (P.said !== key) { P.said = key; say(`You joined game ${spell(CODE)}. Waiting for the host to start.`); }
@@ -993,12 +1040,13 @@ function pLobby() {
   $('#pn').textContent = `${plural(Object.keys(G.players || {}).length, 'player')} in game ${fmtCode(CODE)}`;
 }
 function pQuestion() {
-  const p = G, c = p.current || {}, k = p.qKey, mine = P.ans[k];
+  const p = G, c = p.current || {}, k = p.qKey, mine = P.ans[k], me = myRow();
   const late = c.endsAt && sNow() > c.endsAt + GRACE;
   const state = mine !== undefined ? (P.sent[k] || mine === 'late' ? 'locked' : 'sending') : late ? 'over' : 'ask';
   const key = `p-q-${k}-${state}`;
   if (VK !== key) {
-    const head = `<div class="status"><span class="pill">Question ${p.qIndex + 1} of ${p.total}</span>${c.topic ? `<span class="pill">${esc(c.topic)}</span>` : ''}</div>`;
+    const meBadge = me ? `<span class="mepill">${avHtml(me.av, 'sm')}<span>${esc(me.name)}</span></span>` : '';
+    const head = `<div class="status"><span class="pill">Question ${p.qIndex + 1} of ${p.total}</span>${c.topic ? `<span class="pill">${esc(c.topic)}</span>` : ''}${meBadge}</div>`;
     if (state === 'ask') {
       render(key, `${head}
       <h1 class="sr">Question ${p.qIndex + 1}</h1>
@@ -1049,20 +1097,21 @@ async function answer(pos) {
 }
 function pReveal() {
   stopTick();
-  const r = G.reveal, k = G.qKey, c = G.current || {};
-  if (!r) {
+  const r = G.reveal, k = G.qKey, c = G.current || {}, me = myRow();
+  if (!r || (P.ans[k] === undefined && P.checked[k] === 'pending')) {
     const key = 'p-rv-wait-' + k;
-    if (VK !== key) render(key, '<div class="center"><h1>Time’s up</h1><p class="lede">Checking answers…</p></div>');
+    if (VK !== key) render(key, `<div class="center">${me ? `<div class="meav">${avHtml(me.av, 'md')}<span class="avname">${esc(me.name)}</span></div>` : ''}<h1>Time’s up</h1><p class="lede">Checking answers…</p></div>`);
     return;
   }
-  const mine = P.ans[k], me = myRow(), gained = me.last || 0, ok = gained > 0;
+  const mine = P.ans[k], gained = me.last || 0, ok = gained > 0;
   const key = `p-rv-${k}-${typeof mine === 'number' ? 'a' : mine || 'u'}`;
   if (VK === key) return;
   const rk = ranked(playerList(G)), meR = rk.find(x => x.uid === ME.uid) || { rank: rk.length };
   const head = ok ? 'Correct' : typeof mine === 'number' ? 'Not quite' : mine === 'late' ? 'Too late' : 'No answer';
+  const meBadge = `<span class="mepill">${avHtml(me.av, 'sm')}<span>${esc(me.name)}</span></span>`;
   render(key, `
   <div class="res ${ok ? 'good' : 'bad'}"><h1>${head}</h1><div class="pts">${ok ? '+' + plural(gained, 'point') : 'No points this question'}</div></div>
-  <div class="stand"><span class="pill">${ordinal(meR.rank)} of ${rk.length}</span><span class="pill">Score ${me.score.toLocaleString()}</span></div>
+  <div class="stand">${meBadge}<span class="pill">${ordinal(meR.rank)} of ${rk.length}</span><span class="pill">Score ${me.score.toLocaleString()}</span></div>
   <div class="fb"><div class="why r"><b>The answer</b><div class="opt">${shape(r.correct, 'c' + r.correct)}<span>${esc((c.options || [])[r.correct])}</span></div>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div>
   ${typeof mine === 'number' && mine !== r.correct ? `<div class="why w"><b>Your answer</b><div class="opt">${shape(mine, 'c' + mine)}<span>${esc((c.options || [])[mine])}</span></div></div>` : ''}</div>`);
   say(`${head}. ${ok ? plural(gained, 'point') + '. ' : ''}You are ${ordinal(meR.rank)} of ${rk.length}. The answer is ${(c.options || [])[r.correct]}.`);
@@ -1088,8 +1137,8 @@ function pFinal() {
   if (VK === key) return;
   const rk = ranked(playerList(G)), meR = rk.find(x => x.uid === ME.uid) || { rank: rk.length, score: 0 };
   render(key, `
-  <div class="center">${meR.rank > 3 && AVS.length ? `<div class="meav">${avHtml(meR.av, 'lg')}</div>` : ''}<h1>You finished ${ordinal(meR.rank)} of ${rk.length}</h1><p class="lede">${plural(meR.score, 'point')}</p></div>
-  ${podium(rk)}
+  <div class="center">${!rk.slice(0, 3).some(p => p.uid === ME.uid) ? `<div class="meav">${avHtml(meR.av, 'lg')}</div>` : ''}<h1>You finished ${ordinal(meR.rank)} of ${rk.length}</h1><p class="lede">${plural(meR.score, 'point')}</p></div>
+  ${podium(rk, ME.uid)}
   <div class="center"><p class="lede">Keep studying the topics you missed in practice mode.</p>
   <div class="acts"><a class="btn ghost" href="/">Practice questions</a></div>
   <p class="note">Stay on this page if your host is starting another round.</p></div>`);

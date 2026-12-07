@@ -5,15 +5,15 @@
    COLOUR white or near-black ground, ink text, tile red/blue/yellow/green; plain green and red only mean right and wrong
    TYPE Montserrat 800 for display and tiles, Nunito Sans for reading
    LAYOUT one column up to 980px; tiles 2x2 on laptop and stacked on phone; status strip on top, J/K bar under feedback */
-:root{--bg:#fff;--ink:#17181c;--muted:#5a5d66;--line:#e3e3e8;--panel:#f4f4f7;--panel2:#e9e9ee;--red:#c8102e;--blue:#1b5fc7;--yellow:#d89e00;--yink:#fff;--green:#1e7b34;--ok:#1a7a33;--bad:#c0262d;--okbg:#e6f4ea;--badbg:#fbe8e9;--btn:#17181c;--btnink:#fff;--shadow:0 4px 0 rgba(0,0,0,.22);color-scheme:light}
+:root{--bg:#fff;--ink:#17181c;--muted:#5a5d66;--line:#e3e3e8;--panel:#f4f4f7;--panel2:#e9e9ee;--red:#c8102e;--blue:#1b5fc7;--yellow:#d89e00;--yink:#17181c;--green:#1e7b34;--ok:#1a7a33;--bad:#c0262d;--okbg:#e6f4ea;--badbg:#fbe8e9;--btn:#17181c;--btnink:#fff;--shadow:0 4px 0 rgba(0,0,0,.22);color-scheme:light}
 :root[data-theme=dark]{--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-html{height:100%}
+html{height:100%;scroll-padding-bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 h1,h2,h3,.disp{font-family:Montserrat,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1}
-h1{font-size:clamp(30px,5vw,44px);font-weight:800;margin:0 0 8px;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px);font-weight:800;margin:0 0 8px;text-wrap:balance;overflow-wrap:anywhere}
 h2{font-size:24px;font-weight:800;margin:0 0 12px}
 h3{font-size:15px;font-weight:700;margin:0 0 4px}
 button{font:inherit;color:inherit}
@@ -31,6 +31,8 @@ header{border-bottom:1px solid var(--line)}
 .nav{margin-left:auto;display:flex;gap:6px}
 .nav button{background:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;font-weight:700;cursor:pointer}
 .nav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.nav a{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;font-weight:700;color:inherit;text-decoration:none;white-space:nowrap}
+.nav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 main{padding:24px 0 40px;flex:1 0 auto;width:100%}
 main.wrap{padding-top:24px;padding-bottom:40px}
 body.in-game main{min-height:calc(100vh - 61px);min-height:calc(100dvh - 61px)}
@@ -208,6 +210,7 @@ body.on-home .home-only{display:block}
   .go.sticky p{flex:1 1 140px;font-size:15px}
   .seg.seg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--line);width:100%}
   .seg.seg-grid button{border-right:0;padding:10px 8px}
+  .seg.seg-grid button:last-child:nth-child(odd){grid-column:1/-1}
   main.wrap{padding-top:16px}
   .modes{grid-template-columns:minmax(0,1fr);gap:10px;margin:16px 0}
   .mode{min-height:84px;padding:16px}
@@ -221,20 +224,19 @@ body.on-home .home-only{display:block}
   .row{grid-template-columns:minmax(0,1fr) 4em;gap:4px 10px}
   .row .meter{grid-column:1/-1;grid-row:2}
   .score{margin-left:0}
-  .nav button{padding:6px 12px;font-size:14px}
+  .nav button,.nav a{padding:6px 12px;font-size:14px}
 }
 @media (max-width:560px){.bar{gap:8px}.brand{gap:8px}.brand .wm{font-size:17px}.nav{gap:4px}.nav button,.nav a{padding:6px 9px;font-size:13.5px}}
 @media (max-width:380px){.brand .wm{font-size:15px}}
 @media (max-width:370px){.brand .wm{font-size:14px}}
 @media (max-width:340px){.brand .marks{display:none}.brand .wm{font-size:13px}}
+@media (max-width:560px){#nav-home{display:none}}
 
 
 /* ======================= live game =======================
    Everything above is copied from the <style> block in index.html so both pages look the same.
    Everything below is only for the live game page. */
 a.brand{color:inherit;text-decoration:none}
-.nav a{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;font-weight:700;color:inherit;text-decoration:none;white-space:nowrap}
-.nav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus{outline:none}
 body.hosting .wrap{max-width:1200px}
@@ -257,7 +259,7 @@ body.hosting .wrap{max-width:1200px}
 .joinbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;background:var(--panel);border-radius:18px;padding:24px 28px;margin:12px 0 26px}
 .jhow{margin:0;font-size:clamp(18px,2.4vw,26px);font-weight:600}
 .jhow b{font-weight:800}
-.code{margin:8px 0 12px;font:800 clamp(56px,10vw,120px)/1 Montserrat,sans-serif;letter-spacing:.06em;white-space:nowrap}
+.code{margin:8px 0 12px;font:800 clamp(34px,9.5vw,120px)/1 Montserrat,sans-serif;letter-spacing:.06em;white-space:nowrap}
 .qr{background:#fff;border-radius:14px;padding:6px;line-height:0}
 .qr svg{display:block;width:clamp(150px,17vw,230px);height:auto}
 .plist{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;align-content:flex-start;margin-bottom:12px}
@@ -283,14 +285,15 @@ body.hosting .tiles .tile{font-size:clamp(16px,1.55vw,21px)}
 /* source links under the answer: easy to tap on touch screens */
 @media (hover:none){.why .src{line-height:1.35}.why .src .sep{display:none}.why .src a{display:flex;align-items:center;min-height:44px;width:fit-content}}
 .ring.off{display:none}
-.locked{display:flex;align-items:center;gap:14px;border-radius:14px;padding:18px 20px;font:700 18px/1.35 Montserrat,sans-serif;margin:14px 0;box-shadow:var(--shadow)}
+.locked{display:flex;align-items:center;gap:14px;border-radius:14px;padding:18px 20px;font:700 18px/1.35 Montserrat,sans-serif;margin:14px 0;box-shadow:var(--shadow);text-align:left}
 .locked svg{width:32px;height:32px;flex:none}
 /* reveal chart: one bar per answer, in that answer's color and shape, with the count printed above it.
    Shapes and counts carry identity, so the chart never relies on color alone. */
 .chart{margin:4px 0 18px}
-.cbars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:end;height:150px;border-bottom:1px solid var(--line);padding:0 6px}
-.cbar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px;min-width:0}
-.cbar b{font:800 20px Montserrat,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.cbars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch;height:150px;border-bottom:1px solid var(--line);padding:0 6px}
+.cbar{display:flex;flex-direction:column;align-items:center;height:100%;gap:6px;min-width:0}
+.cbar b{flex:none;font:800 20px/1 Montserrat,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.cbar-track{flex:1;width:100%;min-height:0;display:flex;align-items:flex-end;justify-content:center}
 .cbar i{display:block;width:min(100%,110px);border-radius:4px 4px 0 0;min-height:3px}
 .cbar.no i{opacity:.4}
 .ckeys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:8px 6px 0;justify-items:center}
@@ -313,6 +316,10 @@ body.hosting .tiles .tile{font-size:clamp(16px,1.55vw,21px)}
 .pod .pts{font-weight:700;color:var(--muted);margin:2px 0 8px}
 .pod .blk{border-radius:12px 12px 0 0;display:grid;place-items:center;font:800 clamp(28px,5vw,44px) Montserrat,sans-serif}
 .pod.p1 .blk{height:170px}.pod.p2 .blk{height:125px}.pod.p3 .blk{height:90px}
+.pod.me .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--blue)}
+.pod.me .who{color:var(--blue)}
+:root[data-theme=dark] .pod.me .who{color:#7fb0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pod.me .who{color:#7fb0ff}}
 /* player screens */
 .center{text-align:center;max-width:640px;margin:5vh auto 0}
 .center .lede{margin:0 auto 6px}
@@ -328,7 +335,7 @@ body.hosting .tiles .tile{font-size:clamp(16px,1.55vw,21px)}
 .stand{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .stand .pill{font-size:16px;padding:6px 14px}
 .toast-wrap{position:fixed}
-.net{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;font-weight:700;z-index:45;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center}
+.net{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;font-weight:700;z-index:45;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center}
 .net[hidden]{display:none}
 @media (max-width:760px){
   .duo{grid-template-columns:minmax(0,1fr)}
@@ -338,7 +345,6 @@ body.hosting .tiles .tile{font-size:clamp(16px,1.55vw,21px)}
   .ckeys{gap:10px}
 }
 @media (max-width:600px){
-  .nav a{padding:6px 12px;font-size:14px}
   .center{margin-top:2vh}
 }
 /* player pictures: the drawings come from /avatars.js and are always shown in a circle */
@@ -356,10 +362,15 @@ body.hosting .lb .av{width:44px;height:44px}
 .pod .av{display:block;margin:0 auto 8px}
 .meav{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 16px}
 .meav .avname{font:700 14px Montserrat,sans-serif;color:var(--muted)}
+.mepill{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border-radius:999px;padding:3px 12px 3px 4px;font-size:14px;font-weight:700;max-width:100%;min-width:0}
+.mepill .av.sm{width:28px;height:28px}
+.mepill span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status .mepill{margin-left:auto}
+@media (max-width:600px){.status .mepill{margin-left:0}}
 /* picture picker: a character-select grid; taken pictures are greyed out and labeled, the chosen one is ringed and ticked */
 h2.avsec{font-size:15px;font-weight:800;color:var(--muted);letter-spacing:0;margin:22px 0 10px}
 .avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:16px 14px}
-.avopt{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.avopt{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;scroll-margin-bottom:36px}
 .avopt .av{width:100%;height:100%;box-shadow:0 0 0 2px var(--line);transition:transform .12s,filter .2s,opacity .2s}
 .avopt[aria-checked=true] .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink);animation:avpick .35s ease}
 .avopt[aria-checked=true]::after{content:"\2713";position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:800 15px/1 system-ui,sans-serif;box-shadow:0 0 0 2px var(--bg)}
@@ -377,7 +388,9 @@ h2.avsec{font-size:15px;font-weight:800;color:var(--muted);letter-spacing:0;marg
 .pickbtns{display:flex;gap:10px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.avopt .av{transition:none}.avopt[aria-checked=true] .av,.pchip.new .av{animation:none}}
 @media (max-width:600px){
-  .avgrid{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:14px 10px}
+  .avgrid{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:16px 10px}
+  .avopt[aria-checked=true]::after{width:22px;height:22px;font-size:13px;right:-3px;bottom:-3px}
+  .avopt.taken::after{bottom:-6px;font-size:10px;padding:1px 6px}
   .av.xl{width:88px;height:88px}
   .pod .av.lg{width:52px;height:52px}.pod .av.xl{width:70px;height:70px}
   .pickbar{margin-top:20px}
