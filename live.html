@@ -23,6 +23,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anonymous+Pro:wght@700&family=Montserrat:wght@600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/live.css">
+<script src="/audio/sounds.js" defer></script>
+<script src="/sound.js" defer></script>
 <script src="/avatars.js" defer></script>
 <script src="/live.js" defer></script>
 </head>
@@ -30,6 +32,7 @@
 <header><div class="wrap bar">
   <a class="brand" href="/" aria-label="1102prep.com home"><span class="marks" id="marks"></span><span class="wm">1102prep<span class="tld">.com</span></span></a>
   <nav class="nav"><a href="/" id="nav-home">Home</a><a href="/live" aria-current="page">Live game</a></nav>
+  <button class="snd" type="button" aria-label="Mute sounds" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 9.2h3.6L12 5v14l-4.9-4.2H3.5z" fill="currentColor"/><path class="snd-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="snd-off" d="m15.8 9.3 5.4 5.4m0-5.4-5.4 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </div></header>
 <main class="wrap" id="app">
   <h1>Live game</h1>

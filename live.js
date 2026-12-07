@@ -88,6 +88,9 @@ function store(kind) {
   };
 }
 const LS = store('l'), SS = store('s');
+/* sounds: /sound.js plays them (files and volumes in /audio/sounds.js). Music plays only on the host's screen,
+   so a room full of phones doesn't play it out of sync; each player's phone plays only their own results. */
+const SND = window.Sound || { load() {}, play() {}, once() {}, music() {}, duration: () => 0 };
 
 /* ---------------- player pictures ---------------- */
 /* The 100 drawings ship in /avatars.js. The database holds only each player's picture id (pub/players/{uid}/av)
@@ -319,6 +322,7 @@ const HS = { topics: null, count: 10, seconds: 30 }; /* host setup choices */
 
 function saveSession() { SS.set('live-session', { role: ROLE, code: CODE }); }
 function stopAll() {
+  SND.music(null);
   if (SUB) { SUB.close(); SUB = null; }
   if (PK.sub) { PK.sub.close(); PK.sub = null; }
   PK.mode = ''; PK.busy = false; PK.pub = null; P.picking = false; P.said = '';
@@ -334,6 +338,7 @@ function leave() { SS.del('live-session'); stopAll(); }
 /* ---------------- screens ---------------- */
 function render(key, html, noScroll) {
   VK = key;
+  document.body.classList.remove('hfit');
   APP.innerHTML = html;
   const h = APP.querySelector('h1');
   if (h && !noScroll) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
@@ -354,6 +359,30 @@ function drawRing(c) {
 }
 function startTick(fn) { clearInterval(tickT); fn(); tickT = setInterval(fn, 250); }
 function stopTick() { clearInterval(tickT); tickT = 0; }
+
+/* Host question and answer screens fit one screen, since they are usually projected: the page is exactly as
+   tall as the window and the text scale (--k on .hstage) is the largest that fits, between FIT_MIN and a
+   ceiling that grows with the window. Nothing is cut off: if even FIT_MIN doesn't fit (a small window),
+   the screen falls back to the normal page, which scrolls. Phones and narrow windows always use the normal page. */
+const FIT_MIN = 0.8;
+const FIT_MEDIA = '(min-width: 900px) and (min-height: 500px)';
+function hostFit() {
+  const st = APP.querySelector('.hstage'), body = document.body;
+  if (!st) return;
+  if (!matchMedia(FIT_MEDIA).matches) { body.classList.remove('hfit'); st.style.removeProperty('--k'); return; }
+  body.classList.add('hfit');
+  const fits = k => {
+    st.style.setProperty('--k', k.toFixed(3));
+    return st.scrollHeight <= st.clientHeight + 1 && st.scrollWidth <= st.clientWidth + 1 && document.documentElement.scrollHeight <= innerHeight + 1;
+  };
+  let lo = FIT_MIN, hi = clamp(innerHeight / 720 * 1.15, 1.15, 1.8);
+  if (!fits(lo)) { body.classList.remove('hfit'); st.style.removeProperty('--k'); return; }
+  if (fits(hi)) return;
+  for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  fits(lo);
+}
+let fitRaf = 0;
+const refit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(hostFit); };
 
 /* Everyone in the game, with ranks (ties share a rank) */
 function playerList(pub, seen) {
@@ -735,6 +764,7 @@ function enterHost(code) {
   ROLE = 'host'; CODE = code;
   saveSession(); LS.set('live-last-host', { code, at: Date.now() });
   document.body.classList.add('hosting');
+  SND.load('time-up');
   render('h-connect', `<div class="center"><h1>Game ${fmtCode(code)}</h1><p class="lede">Connecting…</p></div>`);
   SUB = listen(`games/${code}`, onHost, () => gameGone());
   syncClock(`games/${code}/seen/${ME.uid}`);
@@ -756,6 +786,8 @@ function onHost(t) {
 }
 function hLobby() {
   const key = 'h-lobby-' + (G.pub.round || 1);
+  SND.music('lobby');
+  SND.load('question-timer'); /* ready for the first question */
   if (VK !== key) {
     stopTick();
     render(key, `
@@ -789,21 +821,29 @@ function hQuestion() {
   const p = G.pub, c = p.current || {}, key = 'h-q-' + p.qKey;
   if (VK !== key) {
     H.allAt = 0;
-    render(key, `
+    render(key, `<div class="hstage hq">
     <div class="status"><span class="pill">Question ${p.qIndex + 1} of ${p.total}</span>${c.topic ? `<span class="pill">${esc(c.topic)}</span>` : ''}<span class="score"><span class="pill" id="acount"></span></span></div>
     <h1 class="sr">Question ${p.qIndex + 1}</h1>
     <div class="qcard big"><p id="qtext">${esc(c.text)}</p>${ringHtml(c)}</div>
     <ol class="tiles static" aria-label="Answer choices">${(c.options || []).map((o, i) => `<li class="tile t${i}">${shape(i)}<span class="tx"><span class="sr">${SHN[i]}: </span>${esc(o)}</span></li>`).join('')}</ol>
-    <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="close-q" data-primary>End question <kbd class="hk">N</kbd></button></div>`);
+    <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="close-q" data-primary>End question <kbd class="hk">N</kbd></button></div></div>`);
+    hostFit();
     say(`Question ${p.qIndex + 1} of ${p.total}. ${c.text}`);
   }
+  /* the question music runs with the countdown, from its start to zero (no music without a timer) */
+  const left = c.endsAt ? c.endsAt - sNow() : 0;
+  SND.music(left > 0 ? 'question-timer' : null, { id: p.qKey, offset: () => c.seconds - (c.endsAt - sNow()) / 1000 });
   startTick(hostTick);
 }
 function hostTick() {
   if (ROLE !== 'host' || !G || !G.pub || G.pub.status !== 'question') return stopTick();
   const p = G.pub, c = p.current || {}, ans = (G.answers && G.answers[p.qKey]) || {}, ps = hostPlayers();
   const n = ps.filter(x => ans[x.uid]).length, waiting = ps.filter(x => !ans[x.uid] && !x.away).length;
-  drawRing(c);
+  const rem = drawRing(c);
+  if (c.endsAt && rem === 0) {
+    SND.music(null, { fade: 0.15 });
+    if (sNow() - c.endsAt < 1500) SND.once(`time-up:${CODE}:${p.qKey}`, 'time-up');
+  }
   const a = $('#acount'); if (a) a.textContent = `${n} of ${ps.length} answered`;
   if (H.closing || H.busy) return;
   if (c.endsAt && sNow() > c.endsAt + GRACE) return closeQuestion();
@@ -868,6 +908,7 @@ async function finishReveal(qKey) {
 }
 function hReveal() {
   stopTick();
+  SND.music(null);
   const p = G.pub, c = p.current || {}, r = p.reveal;
   if (!r) {
     const key = 'h-rv-wait-' + p.qKey;
@@ -879,7 +920,8 @@ function hReveal() {
   if (VK === key) return;
   const counts = [0, 1, 2, 3].map(i => (r.counts && r.counts[i]) || 0), total = counts.reduce((a, b) => a + b, 0), max = Math.max(1, ...counts);
   const right = counts[r.correct] || 0;
-  render(key, `
+  const why = r.explanation || srcList(r.src).length;
+  render(key, `<div class="hstage hrv${why ? '' : ' nowhy'}">
   <div class="status"><span class="pill">Question ${p.qIndex + 1} of ${p.total}</span><span class="pill">${right.toLocaleString()} of ${plural(total, 'answer')} correct</span></div>
   <h1 class="sr">Answer for question ${p.qIndex + 1}</h1>
   <div class="qcard"><p>${esc(c.text)}</p></div>
@@ -888,12 +930,14 @@ function hReveal() {
     <div class="ckeys" aria-hidden="true">${counts.map((n, i) => `<span class="${i === r.correct ? 'ok' : ''}">${shape(i, 'c' + i)}${i === r.correct ? 'Correct' : ''}</span>`).join('')}</div>
   </div>
   <ol class="tiles static" aria-label="Answer choices with how many picked each">${(c.options || []).map((o, i) => `<li class="tile t${i} ${i === r.correct ? 'right' : 'out'}">${shape(i, i === r.correct ? '' : 'c' + i)}<span class="tx"><span class="sr">${i === r.correct ? 'Correct answer. ' : ''}${SHN[i]}: </span>${esc(o)}</span><span class="cnt"><span class="sr">picked by </span>${counts[i]}</span></li>`).join('')}</ol>
-  ${r.explanation || srcList(r.src).length ? `<div class="fb"><div class="why r"><b>Why</b>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div></div>` : ''}
-  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk">N</kbd></button></div>`);
+  ${why ? `<div class="fb"><div class="why r"><b>Why</b>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div></div>` : ''}
+  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk">N</kbd></button></div></div>`);
+  hostFit();
   say(`The answer is ${c.options[r.correct]}. ${plural(right, 'player')} got it right.`);
 }
 function hBoard() {
   stopTick();
+  SND.music(null);
   const p = G.pub, key = 'h-board-' + p.qKey;
   if (VK === key) return;
   const r = ranked(hostPlayers()), last = p.qIndex + 1 >= p.total;
@@ -906,6 +950,7 @@ function hBoard() {
 }
 function hFinal() {
   stopTick();
+  SND.music(null);
   const key = 'h-final-' + (G.pub.round || 1);
   if (VK === key) return;
   const r = ranked(hostPlayers());
@@ -984,6 +1029,7 @@ function enterPlayer(code, name) {
   stopAll();
   ROLE = 'player'; CODE = code;
   saveSession(); LS.set('live-last-player', { code, name, at: Date.now() });
+  SND.load('correct', 'incorrect', 'points');
   render('p-connect', `<div class="center"><h1>Joining ${fmtCode(code)}…</h1></div>`);
   SUB = listen(`games/${code}/pub`, onPub, () => gameGone());
   beat(); beatT = setInterval(beat, BEAT);
@@ -1117,6 +1163,11 @@ function pReveal() {
   ${typeof mine === 'number' && mine !== r.correct ? `<div class="why w"><b>Your answer</b><div class="opt">${shape(mine, 'c' + mine)}<span>${esc((c.options || [])[mine])}</span></div></div>` : ''}</div>`);
   say(`${head}. ${ok ? plural(gained, 'point') + '. ' : ''}You are ${ordinal(meR.rank)} of ${rk.length}. The answer is ${(c.options || [])[r.correct]}.`);
   if (ok) burst($('.res'));
+  /* once per question, even if this screen is drawn again: right, then the points; or wrong (late counts as wrong).
+     No sound for a player who didn't answer. */
+  const sk = `reveal:${CODE}:${k}`;
+  if (ok) { if (SND.once(sk, 'correct')) SND.play('points', { delay: clamp(SND.duration('correct'), 0.3, 1.5) }); }
+  else if (typeof mine === 'number' || mine === 'late') SND.once(sk, 'incorrect');
 }
 function pBoard() {
   stopTick();
@@ -1394,6 +1445,8 @@ document.addEventListener('visibilitychange', () => {
   beat();
 });
 window.addEventListener('online', () => { if (SUB) SUB.wake(); if (PK.sub) PK.sub.wake(); });
+window.addEventListener('resize', refit);
+if (document.fonts) { document.fonts.ready.then(refit); document.fonts.addEventListener('loadingdone', refit); }
 
 /* ---------------- boot ---------------- */
 $('#marks').innerHTML = [0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('');
