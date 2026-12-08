@@ -13,8 +13,8 @@
 /* Each sound's file in /audio, and how loud it plays next to the others (0 to 1).
    To change a sound, replace its file and keep the name. A file that isn't there is skipped. */
 const SOUNDS = {
-  correct: ['correct.mp3', 0.9],
-  incorrect: ['incorrect.mp3', 0.9],
+  correct: ['correct.mp3', 0.75],
+  incorrect: ['incorrect.mp3', 0.75],
   timesup: ['times-up.mp3', 0.9],
   count20: ['countdown-20.mp3', 0.75],
   count30: ['countdown-30.mp3', 0.75],
