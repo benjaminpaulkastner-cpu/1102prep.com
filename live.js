@@ -252,6 +252,23 @@ function toast(msg, ms) {
   if (ms !== 0) toastT = setTimeout(() => { t.hidden = true; }, ms || 4000);
 }
 
+/* ---------------- sound ---------------- */
+/* The host's screen plays the music, the countdowns and the time's-up sound; each player's own device plays only
+   that player's correct or incorrect sound. /sound.js does the playing; without it the game runs in silence. */
+const snd = (what, ...args) => { try { window.SiteSound[what](...args); } catch (e) { /* no sound */ } };
+let SK = ''; /* host: what the sound is following: 'lobby', 'theme' (between questions), or a question's clock */
+function hostSound() {
+  if (ROLE !== 'host' || !G || !G.pub) return;
+  const p = G.pub, c = p.current || {}, clock = 'clock-' + p.qKey;
+  const k = p.status === 'lobby' ? 'lobby' : p.status === 'question' && c.endsAt && sNow() < c.endsAt ? clock : 'theme';
+  if (k === SK) return;
+  const over = k === 'theme' && SK === clock; /* this question's clock was running and has just run out or been stopped */
+  SK = k;
+  if (k === 'lobby') { snd('music', 'lobby'); snd('ready', 'timesup', 'theme', hostSettings().seconds); }
+  else if (k === clock) snd('countdown', c.seconds, () => (c.endsAt - sNow()) / 1000);
+  else { if (over) snd('fx', 'timesup'); snd('music', 'theme', over ? 3 : 0); }
+}
+
 /* ---------------- question bank (host only) ---------------- */
 /* The main page carries the question bank in a JSON block, so the host reads it from there:
    one copy of the questions, and index.html stays as it is. */
@@ -312,7 +329,7 @@ let G = null;       /* host: the whole game; player: games/{CODE}/pub */
 let VK = '';        /* key of the screen now showing */
 let tickT = 0, beatT = 0;
 const H = { closing: false, busy: false, allAt: 0, ending: false, chips: new Set(), chipsHtml: '' };
-const P = { ans: {}, sent: {}, checked: {}, picking: false, said: '' };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
+const P = { ans: {}, sent: {}, checked: {}, picking: false, said: '', due: '' };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
 const PK = { mode: '', code: '', name: '', sel: '', note: '', pub: null, sub: null, busy: false }; /* picture picker: 'join' before joining, 'change' in the lobby */
 let PREFILL = null; /* code and name to put back in the join form */
 const HS = { topics: null, count: 10, seconds: 30 }; /* host setup choices */
@@ -326,7 +343,8 @@ function stopAll() {
   clearInterval(tickT); tickT = 0; clearInterval(beatT); beatT = 0;
   G = null; VK = ''; ROLE = ''; CODE = '';
   H.closing = H.busy = H.ending = false; H.allAt = 0;
-  P.ans = {}; P.sent = {}; P.checked = {};
+  P.ans = {}; P.sent = {}; P.checked = {}; P.due = '';
+  SK = ''; snd('quiet');
   document.body.classList.remove('hosting');
 }
 function leave() { SS.del('live-session'); stopAll(); }
@@ -668,6 +686,7 @@ async function resume(role, code) {
 /* ---------------- host: setup ---------------- */
 async function hostSetup() {
   leave();
+  snd('ready', 'lobby');
   render('setup-load', '<h1>Host a game</h1><p class="lede">Loading the questions…</p>');
   try { await loadBank(); }
   catch (e) { return render('setup-err', '<h1>Host a game</h1><p class="err" role="alert">Couldn’t load the questions. Check your connection and try again.</p><div class="acts"><button class="btn" data-act="host-setup">Try again</button></div>'); }
@@ -746,6 +765,7 @@ function onHost(t) {
   G = t;
   if (ROLE !== 'host') return;
   if (!t || !t.pub) return gameGone();
+  hostSound();
   switch (t.pub.status) {
     case 'lobby': return hLobby();
     case 'question': return hQuestion();
@@ -804,6 +824,7 @@ function hostTick() {
   const p = G.pub, c = p.current || {}, ans = (G.answers && G.answers[p.qKey]) || {}, ps = hostPlayers();
   const n = ps.filter(x => ans[x.uid]).length, waiting = ps.filter(x => !ans[x.uid] && !x.away).length;
   drawRing(c);
+  hostSound();
   const a = $('#acount'); if (a) a.textContent = `${n} of ${ps.length} answered`;
   if (H.closing || H.busy) return;
   if (c.endsAt && sNow() > c.endsAt + GRACE) return closeQuestion();
@@ -984,6 +1005,7 @@ function enterPlayer(code, name) {
   stopAll();
   ROLE = 'player'; CODE = code;
   saveSession(); LS.set('live-last-player', { code, name, at: Date.now() });
+  snd('ready', 'correct', 'incorrect');
   render('p-connect', `<div class="center"><h1>Joining ${fmtCode(code)}…</h1></div>`);
   SUB = listen(`games/${code}/pub`, onPub, () => gameGone());
   beat(); beatT = setInterval(beat, BEAT);
@@ -1042,6 +1064,7 @@ function pLobby() {
 }
 function pQuestion() {
   const p = G, c = p.current || {}, k = p.qKey, mine = P.ans[k], me = myRow();
+  P.due = k; /* this question's correct or incorrect sound is still to come */
   const late = c.endsAt && sNow() > c.endsAt + GRACE;
   const state = mine !== undefined ? (P.sent[k] || mine === 'late' ? 'locked' : 'sending') : late ? 'over' : 'ask';
   const key = `p-q-${k}-${state}`;
@@ -1117,6 +1140,7 @@ function pReveal() {
   ${typeof mine === 'number' && mine !== r.correct ? `<div class="why w"><b>Your answer</b><div class="opt">${shape(mine, 'c' + mine)}<span>${esc((c.options || [])[mine])}</span></div></div>` : ''}</div>`);
   say(`${head}. ${ok ? plural(gained, 'point') + '. ' : ''}You are ${ordinal(meR.rank)} of ${rk.length}. The answer is ${(c.options || [])[r.correct]}.`);
   if (ok) burst($('.res'));
+  if (P.due === k) { P.due = ''; snd('fx', ok ? 'correct' : 'incorrect'); } /* once, and not again if this screen is reloaded */
 }
 function pBoard() {
   stopTick();
@@ -1397,6 +1421,7 @@ window.addEventListener('online', () => { if (SUB) SUB.wake(); if (PK.sub) PK.su
 
 /* ---------------- boot ---------------- */
 $('#marks').innerHTML = [0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('');
+snd('ready'); /* the first click or tap on this page turns sound on */
 const sess = SS.get('live-session');
 if (sess && (sess.role === 'host' || sess.role === 'player') && validCode(sess.code)) {
   render('resume', `<div class="center"><h1>Reconnecting to ${fmtCode(sess.code)}…</h1></div>`);

@@ -327,11 +327,14 @@ body.on-home .home-only{display:block}
 /* narrow phones: the brand links home, so the Home button steps aside to keep the ribbon on one line */
 @media (max-width:560px){#nav-home{display:none}}
 </style>
+<link rel="stylesheet" href="/sound.css">
+<script src="/sound.js" defer></script>
 </head>
 <body>
 <header><div class="wrap bar">
   <button class="brand" data-act="home" aria-label="1102prep.com home"><span class="marks" id="marks"></span><span class="wm">1102prep<span class="tld">.com</span></span></button>
-  <nav class="nav"><button data-act="home" id="nav-home">Home</button><button data-act="dash" id="nav-dash">Dashboard</button><a href="/live">Live game</a></nav>
+  <nav class="nav"><button data-act="home" id="nav-home">Home</button><button data-act="dash" id="nav-dash">Dashboard</button><a href="/live" aria-label="Live game">Live<span class="xw">&nbsp;game</span></a></nav>
+  <div class="snd" id="snd" role="group" aria-label="Sound"><button type="button" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="waves" d="M15.4 9.2a4 4 0 0 1 0 5.6M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="m15.8 9.2 5.6 5.6m0-5.6-5.6 5.6"/></g></svg></button><label><span>Volume</span><input type="range" min="0" max="100" step="5" value="70" aria-label="Volume"></label></div>
 </div></header>
 <main class="wrap" id="app">
   <section class="view on" id="v-home"><h1>FAC-C Practice Exam</h1><p class="lede">Loading 500 practice questions…</p></section>
@@ -413,6 +416,8 @@ const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
 const now = () => Date.now();
 const fmtT = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const say = t => { const l = $('#live'); l.textContent = ''; setTimeout(() => { l.textContent = t; }, 30); };
+/* practice sounds: /sound.js plays them and runs the mute button and volume slider; the app works without it */
+const snd = (what, ...args) => { try { window.SiteSound[what](...args); } catch (e) { /* no sound */ } };
 
 $('#marks').innerHTML = [0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('');
 
@@ -533,6 +538,7 @@ function show(name) {
   $('#nav-home').setAttribute('aria-current', String(name === 'home'));
   $('#nav-dash').setAttribute('aria-current', String(name === 'dash'));
   if (name !== 'exam') examClockStop();
+  if (name !== 'play') snd('quiet');
   render(name);
   window.scrollTo(0, 0);
 }
@@ -603,6 +609,7 @@ function rRapid() {
 let sess = null, qTimer = null;
 function startSession(mode, ids) {
   sess = { mode, ids, i: 0, score: 0, streak: 0, best: 0, right: 0, done: 0, missed: [], timer: S.set.timer, state: 'ask' };
+  snd('ready', 'correct', 'incorrect');
   show('play'); renderQ();
 }
 function startPractice() {
@@ -620,7 +627,7 @@ function freshOrd(id) {
   while (prev && o.every((v, i) => v === prev[i])) o = shuffle([0, 1, 2, 3]);
   return (lastOrd[id] = o);
 }
-function stopQTimer() { if (qTimer) { cancelAnimationFrame(qTimer); qTimer = null; } }
+function stopQTimer() { if (qTimer) { cancelAnimationFrame(qTimer); qTimer = null; } snd('quiet'); }
 
 function renderQ() {
   stopQTimer();
@@ -649,6 +656,8 @@ function renderQ() {
       qTimer = requestAnimationFrame(tick);
     };
     qTimer = requestAnimationFrame(tick);
+    const t0 = sess.t0;
+    snd('countdown', T, () => T - (performance.now() - t0) / 1000, true);
   }
 }
 
@@ -658,6 +667,7 @@ function answer(p) {
   const id = sess.ids[sess.i], q = BY[id];
   const opt = p == null ? null : sess.ord[p];
   const ok = opt === q.a;
+  snd('fx', ok ? 'correct' : 'incorrect');
   const el = (performance.now() - sess.t0) / 1000, T = sess.timer || 60;
   let pts = 0;
   if (ok) {

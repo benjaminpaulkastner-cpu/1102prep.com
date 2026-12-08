@@ -1,0 +1,34 @@
+/* 1102prep.com sound controls: the mute button and volume slider in the header of every page (see sound.js). */
+/* the header stays in view while the page scrolls, so sound can be turned down at any time */
+header{position:sticky;top:0;z-index:20;background:var(--bg)}
+html{scroll-padding-top:69px}
+.snd{--rail:#c9cad2;position:relative;display:flex;align-items:center;flex:none;border:1px solid var(--line);border-radius:999px;padding-right:16px}
+:root[data-theme=dark] .snd{--rail:#4a4d57}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .snd{--rail:#4a4d57}}
+.snd button{display:grid;place-items:center;flex:none;width:44px;height:42px;padding:0;border:0;border-radius:999px;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.snd svg{display:block;width:24px;height:24px}
+.snd .x,.snd.muted .waves{display:none}
+.snd.muted .x{display:inline}
+.snd label{display:flex;align-items:center;gap:12px;font-weight:700;font-size:14px}
+.snd label span{display:none}
+.snd input{-webkit-appearance:none;appearance:none;display:block;width:96px;height:42px;margin:0;background:none;cursor:pointer;touch-action:none}
+.snd input::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(to right,var(--ink) var(--v,70%),var(--rail) 0)}
+.snd input::-moz-range-track{height:6px;border-radius:99px;background:var(--rail)}
+.snd input::-moz-range-progress{height:6px;border-radius:99px;background:var(--ink)}
+.snd input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin-top:-6px;border:0;border-radius:50%;background:var(--ink)}
+.snd input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--ink)}
+.snd input:focus-visible{outline-offset:-4px;border-radius:10px}
+/* narrow screens: just the button; the slider drops down from it */
+@media (max-width:760px){
+  .snd{border:0;padding:0;margin-right:-10px}
+  .snd label{display:none;position:absolute;top:calc(100% + 8px);right:10px;padding:4px 18px;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .snd.open label,.snd:focus-within label{display:flex}
+  .snd label span{display:inline}
+  .snd input{width:150px;height:48px}
+  .snd input::-webkit-slider-thumb{width:24px;height:24px;margin-top:-9px}
+  .snd input::-moz-range-thumb{width:24px;height:24px}
+}
+/* phones: "Live game" shortens to "Live" so the header stays on one line */
+@media (max-width:430px){.nav .xw{display:none}}
+/* very short screens (a phone on its side): give the space back to the page */
+@media (max-height:480px){header{position:static}html{scroll-padding-top:0}}
