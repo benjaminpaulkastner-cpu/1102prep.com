@@ -1419,6 +1419,18 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => { if (SUB) SUB.wake(); if (PK.sub) PK.sub.wake(); });
 
+/* ---------------- error reports ---------------- */
+/* /report.js drafts the email; this adds the question on screen (its answer too, once the host has revealed it) */
+window.reportAbout = () => {
+  const p = ROLE === 'host' ? G && G.pub : ROLE === 'player' ? G : null;
+  if (!p || !p.current || !['question', 'reveal', 'board'].includes(p.status)) return null;
+  const c = p.current, o = Object.values(c.options || {}), id = ROLE === 'host' ? hostIds()[p.qIndex] : '', mine = ROLE === 'player' ? P.ans[p.qKey] : null;
+  const lines = [...(id ? ['Question ID: ' + id] : []), 'Topic: ' + (c.topic || ''), '', 'Question: ' + c.text, '', ...o.map((t, i) => `${i + 1}. ${t}`)];
+  if (p.status !== 'question' && p.reveal) lines.push('', 'Marked correct: ' + o[p.reveal.correct]);
+  if (typeof mine === 'number') lines.push('My answer: ' + o[mine]);
+  return { what: id ? 'question ' + id : 'live game question', lines };
+};
+
 /* ---------------- boot ---------------- */
 $('#marks').innerHTML = [0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('');
 snd('ready'); /* the first click or tap on this page turns sound on */
