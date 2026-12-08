@@ -24,8 +24,9 @@ browser. Browsers allow sound only after a click, tap or key press.
 | `correct.mp3`, `incorrect.mp3` | Live game: when the answer is revealed | Each player, for their own answer |
 | `countdown-30.mp3`, `countdown-60.mp3` | Practice and rapid review: while the question timer runs | The person practicing |
 | `correct.mp3`, `incorrect.mp3` | Practice and rapid review: after each answer | The person practicing |
+| `flip.mp3` | Flashcards: each time a card is flipped | The person studying |
 
-A 45-second question uses the last 45 seconds of the 60-second countdown. The exam simulation and flashcards are silent.
+A 45-second question uses the last 45 seconds of the 60-second countdown. The exam simulation is silent.
 
 **Changing a sound.** Replace its file and keep the name; use MP3. A countdown starts with its question, so time runs out
 20, 30 or 60 seconds into the file. A file that isn't there is skipped, and without `countdown-60.mp3` the longer
