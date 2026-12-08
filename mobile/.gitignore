@@ -1,0 +1,29 @@
+# Dependencies and generated web copy: rebuilt by `npm install` and `npm run sync`
+node_modules/
+www/
+
+# Xcode and Swift Package Manager build output and per-user files
+# (ios/.gitignore and ios/App/CapApp-SPM/.gitignore cover the rest of the generated iOS files)
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.build/
+build/
+
+# Signing material and Firebase config files: never commit these
+*.p12
+*.p8
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+*.keystore
+*.jks
+GoogleService-Info.plist
+google-services.json
+*service-account*.json
+.env
+.env.*
+
+# Test output
+test/output/
