@@ -330,6 +330,7 @@ body.on-home .about .credit{display:none} /* the home page already shows the cre
 </style>
 <link rel="stylesheet" href="/sound.css">
 <script src="/sound.js" defer></script>
+<script src="/report.js" defer></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -361,9 +362,9 @@ body.on-home .about .credit{display:none} /* the home page already shows the cre
       <p>Not affiliated with or endorsed by the U.S. Government, FAI, or DAU.</p>
       <p>Thresholds: micro-purchase $15,000 ($2,500 for covered services, $2,000 for covered construction), simplified acquisition $350,000, simplified commercial procedures $9 million (October 1, 2025). Certified cost or pricing data was $2.5 million under that adjustment; FY2026 NDAA §1804 raised it to $10 million for contracts entered into after June 30, 2026, so questions on it are written to hold under either figure.</p>
       <p id="storenote">Progress is saved only in this browser on this device. Clearing your browser data or switching devices starts over.</p>
-      <p>Found a mistake? Email <a href="mailto:feedback@1102prep.com?subject=FAC-C%20Practice%20Exam%20feedback">feedback@1102prep.com</a>.</p>
+      <p>Found a mistake? Email <a data-report href="mailto:feedback@1102prep.com?subject=FAC-C%20Practice%20Exam%20feedback">feedback@1102prep.com</a>.</p>
     </details>
-    <a href="mailto:feedback@1102prep.com?subject=FAC-C%20Practice%20Exam%20feedback">Report an error</a>
+    <a data-report href="mailto:feedback@1102prep.com?subject=FAC-C%20Practice%20Exam%20feedback">Report an error</a>
     <span>Last updated December 2026</span>
   </div>
 </div></footer>
@@ -703,11 +704,28 @@ function revealTiles(q, ord, opt) {
 }
 
 const FEEDBACK = 'feedback' + '@' + '1102prep.com';
-function repLink(q) {
-  const subj = 'FAC-C question ' + q.id + ': problem report';
-  const body = 'Question ID: ' + q.id + '\nTopic: ' + TN[q.t] + '\nQuestion: ' + q.q + '\n\nWhat looks wrong (and a source, if you have one):\n';
-  return `<a class="rep" href="mailto:${FEEDBACK}?subject=${encodeURIComponent(subj)}&amp;body=${encodeURIComponent(body)}">Report a problem with this question</a>`;
+/* error reports: /report.js drafts the email; these say which question or card it is about */
+function repLink(q, ord, opt) {
+  return `<a class="rep" data-report="q" data-id="${q.id}" data-ord="${ord.join('')}" data-opt="${opt == null ? '' : opt}" href="mailto:${FEEDBACK}?subject=${encodeURIComponent('FAC-C question ' + q.id + ': problem report')}">Report a problem with this question</a>`;
 }
+function aboutQ(id, ord, shown, opt) { /* shown: the answer is already on screen, so it can go in the report */
+  const q = BY[id], lines = ['Question ID: ' + q.id, 'Topic: ' + TN[q.t], '', 'Question: ' + q.q, '', ...ord.map((o, p) => `${p + 1}. ${q.o[o]}`)];
+  if (shown) lines.push('', 'Marked correct: ' + q.o[q.a], 'My answer: ' + (opt == null ? 'none' : q.o[opt]));
+  return { what: 'question ' + q.id, lines };
+}
+function aboutCard(id, shown) {
+  const c = CBY[id];
+  return { what: 'flashcard ' + c.id, lines: ['Card ID: ' + c.id, 'Deck: ' + FDN[c.t], '', 'Front: ' + c.f, ...(shown ? ['', 'Back: ' + c.b] : [])] };
+}
+window.reportAbout = d => {
+  if (d.report === 'q') return aboutQ(d.id, d.ord.split('').map(Number), true, d.opt === '' ? null : +d.opt);
+  if (d.report === 'c') return aboutCard(d.id, true);
+  /* the links at the bottom of the page: whatever is on screen now */
+  if (view === 'play' && sess) return aboutQ(sess.ids[sess.i], sess.ord, sess.state === 'reveal', sess.pick);
+  if (view === 'exam' && S.exam && !S.exam.paused) { const id = S.exam.ids[S.exam.i]; return aboutQ(id, S.exam.ord[id], false); }
+  if (view === 'fc' && fs) { const id = fs.ids[fs.i]; return aboutCard(id, !!fs.seen[id]); }
+  return null;
+};
 function optLine(q, ord, o) { const p = ord.indexOf(o); return `<div class="opt">${shape(p, 'c' + p)}<span>${esc(q.o[o])}</span></div>`; }
 function feedback(q, ord, opt, pts, compact) {
   const others = [0, 1, 2, 3].filter(o => o !== q.a && o !== opt).sort((x, y) => ord.indexOf(x) - ord.indexOf(y));
@@ -715,11 +733,11 @@ function feedback(q, ord, opt, pts, compact) {
   const toggle = n => `<button class="link" data-act="others" aria-expanded="false">Show why the other ${n === 3 ? 'three are' : n === 2 ? 'two are' : 'options are'} wrong</button><div class="others" hidden>${otherHtml}</div>`;
   if (opt === q.a) {
     return `<div class="fb"><div class="banner good">Correct!${pts ? ` <span class="pts">+${pts.toLocaleString()}</span>` : ''}${!compact && sess && sess.streak > 1 ? ` <span class="pts">Streak ${sess.streak}</span>` : ''}</div>
-      <div class="why r">${optLine(q, ord, q.a)}<p>${esc(q.x)}</p>${srcLine(q)}</div><div class="fblinks">${toggle(3)}${repLink(q)}</div></div>`;
+      <div class="why r">${optLine(q, ord, q.a)}<p>${esc(q.x)}</p>${srcLine(q)}</div><div class="fblinks">${toggle(3)}${repLink(q, ord, opt)}</div></div>`;
   }
   const mine = opt == null ? '' : `<div class="why w"><h3>Why your answer is wrong</h3>${optLine(q, ord, opt)}<p>${esc(q.w[opt])}</p></div>`;
   return `<div class="fb"><div class="banner bad">${opt == null ? (compact ? 'Not answered' : "Time's up") : 'Not quite'}</div>${mine}
-    <div class="why r"><h3>Why the correct answer is right</h3>${optLine(q, ord, q.a)}<p>${esc(q.x)}</p>${srcLine(q)}</div><div class="fblinks">${toggle(others.length)}${repLink(q)}</div></div>`;
+    <div class="why r"><h3>Why the correct answer is right</h3>${optLine(q, ord, q.a)}<p>${esc(q.x)}</p>${srcLine(q)}</div><div class="fblinks">${toggle(others.length)}${repLink(q, ord, opt)}</div></div>`;
 }
 
 function tagNext(g) {
@@ -936,9 +954,7 @@ function cardSrc(c) {
   return `<p class="src fsrc"><b>Sources:</b> ${ok.map(s => `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(s.t)}">${esc(short(s.t))}</a>`).join(' ')}</p>`;
 }
 function repCard(c) {
-  const subj = 'FAC-C flashcard ' + c.id + ': problem report';
-  const body = 'Card ID: ' + c.id + '\nDeck: ' + FDN[c.t] + '\nFront: ' + c.f + '\nBack: ' + c.b + '\n\nWhat looks wrong (and a source, if you have one):\n';
-  return `<a class="rep" href="mailto:${FEEDBACK}?subject=${encodeURIComponent(subj)}&amp;body=${encodeURIComponent(body)}">Report a problem with this card</a>`;
+  return `<a class="rep" data-report="c" data-id="${c.id}" href="mailto:${FEEDBACK}?subject=${encodeURIComponent('FAC-C flashcard ' + c.id + ': problem report')}">Report a problem with this card</a>`;
 }
 function rFc() {
   if (!fs) { $('#v-fc').innerHTML = ''; return; }
