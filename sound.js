@@ -16,6 +16,7 @@ const SOUNDS = {
   correct: ['correct.mp3', 0.9],
   incorrect: ['incorrect.mp3', 0.9],
   timesup: ['times-up.mp3', 0.9],
+  flip: ['flip.mp3', 0.8],
   count20: ['countdown-20.mp3', 0.75],
   count30: ['countdown-30.mp3', 0.75],
   count60: ['countdown-60.mp3', 0.75],

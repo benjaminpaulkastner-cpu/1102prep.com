@@ -418,7 +418,7 @@ const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
 const now = () => Date.now();
 const fmtT = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const say = t => { const l = $('#live'); l.textContent = ''; setTimeout(() => { l.textContent = t; }, 30); };
-/* practice sounds: /sound.js plays them and runs the mute button and volume slider; the app works without it */
+/* practice and flashcard sounds: /sound.js plays them and runs the mute button and volume slider; the app works without it */
 const snd = (what, ...args) => { try { window.SiteSound[what](...args); } catch (e) { /* no sound */ } };
 
 $('#marks').innerHTML = [0, 1, 2, 3].map(i => shape(i, 'c' + i)).join('');
@@ -933,6 +933,7 @@ function rFsetup() {
 function startFc(ids) {
   if (!ids.length) return;
   fs = { ids, i: 0, flip: false, seen: {}, g: {}, snap: {}, rec: null, dir: 0 };
+  snd('ready', 'flip');
   show('fc');
 }
 function fcStartSetup() {
@@ -981,6 +982,7 @@ function fcFlip() {
   if (!card) return;
   fs.flip = !fs.flip;
   card.classList.toggle('flipped', fs.flip);
+  snd('fx', 'flip');
   [['#fcfront', fs.flip], ['#fcback', !fs.flip]].forEach(([sel, off]) => { const el = $(sel); if (off) { el.setAttribute('aria-hidden', 'true'); el.setAttribute('inert', ''); } else { el.removeAttribute('aria-hidden'); el.removeAttribute('inert'); } });
   if (fs.flip && !fs.seen[id]) { fs.seen[id] = 1; document.querySelectorAll('#fcgrade > *').forEach(el => { el.hidden = !el.hidden; }); }
   say(fs.flip ? 'Answer: ' + c.b : 'Front: ' + c.f);
