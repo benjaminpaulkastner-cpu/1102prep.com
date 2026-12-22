@@ -23,9 +23,6 @@
 <meta name="twitter:description" content="500 scenario-based practice questions for the FAC-C (CON 3990V) exam, updated for the RFO. A free study aid.">
 <meta name="twitter:image" content="https://1102prep.com/og-image.png">
 <meta name="twitter:image:alt" content="FAC-C Practice Exam: 500 scenario-based practice questions">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anonymous+Pro:wght@700&family=Montserrat:wght@600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday study game: lively, but calm enough to read long contracting scenarios
    IDEA a quiz-show console: four colored shape buttons drive every choice, from answers to modes
@@ -33,6 +30,14 @@
    COLOUR white or near-black ground, ink text, tile red/blue/yellow/green; plain green and red only mean right and wrong
    TYPE Montserrat 800 for display and tiles, Nunito Sans for reading
    LAYOUT one column up to 980px; tiles 2x2 on laptop and stacked on phone; status strip on top, J/K bar under feedback */
+/* FONTS: served from this site (/fonts/, Latin letters), so the first paint waits on no other server. They are the
+   files Google Fonts serves, under the SIL Open Font License (the license files are next to them); Nunito Sans is
+   fixed at its optical size 12, the size every text on the site already uses, which makes the file a third smaller
+   and changes no letter. Text shows in a system font until they arrive. A file's name changes with its content,
+   because browsers keep these files for a year (see _headers). */
+@font-face{font-family:'Montserrat';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/montserrat-v31-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Nunito Sans';font-style:normal;font-weight:200 1000;font-stretch:100%;font-display:swap;src:url(/fonts/nunito-sans-v19-opsz12-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Anonymous Pro';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/anonymous-pro-v22-700-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{--bg:#fff;--ink:#17181c;--muted:#5a5d66;--line:#e3e3e8;--panel:#f4f4f7;--panel2:#e9e9ee;--red:#c8102e;--blue:#1b5fc7;--yellow:#d89e00;--yink:#fff;--green:#1e7b34;--ok:#1a7a33;--bad:#c0262d;--okbg:#e6f4ea;--badbg:#fbe8e9;--btn:#17181c;--btnink:#fff;--shadow:0 4px 0 rgba(0,0,0,.22);color-scheme:light}
 :root[data-theme=dark]{--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131418;--ink:#f1f1f3;--muted:#a5a8b1;--line:#2c2e35;--panel:#1d1f25;--panel2:#272a31;--ok:#3fae5d;--bad:#ef5b60;--okbg:#16301f;--badbg:#3a191c;--btn:#f1f1f3;--btnink:#131418;--shadow:0 4px 0 rgba(0,0,0,.55);color-scheme:dark}}
