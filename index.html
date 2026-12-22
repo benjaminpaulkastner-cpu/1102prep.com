@@ -461,8 +461,48 @@ body.on-home .about .credit{display:none} /* the home page already shows the cre
   .fcard.flipped .back{opacity:1;visibility:visible}
   .fcard.flipped .front{opacity:0;visibility:hidden}
 }
+/* VOLUME CONTROL (see sound.js): a speaker button and a slider in the header of every page. On a computer the slider
+   sits beside the button and the button mutes; on a phone the button opens a small panel. The header stays in view
+   while the page scrolls, so sound can be turned down at any time. */
+header{position:sticky;top:0;z-index:20;background:var(--bg)}
+.snd{--w:84px;--th:16px;position:relative;display:flex;align-items:center;flex:none;margin-right:-6px}
+.snd-btn{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,transform .15s}
+.snd-btn:active{transform:scale(.94)}
+@media (hover:hover){.snd-btn:hover{background:var(--surface-2,rgba(127,127,127,.15))}}
+.snd-btn svg{display:block;width:24px;height:24px;overflow:visible}
+.snd-btn .spk{fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.snd-btn .w1,.snd-btn .w2,.snd-btn .x{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;transition:opacity .15s}
+.snd-btn .x{opacity:0}
+.snd[data-level=low] .w2,.snd[data-level=mute] .w1,.snd[data-level=mute] .w2{opacity:0}
+.snd[data-level=mute] .x{opacity:1}
+/* the slider: a filled track and a round thumb; the whole 44 px tall strip takes presses */
+.snd-pop{display:flex;align-items:center}
+.snd-mute,.snd-val{display:none}
+.snd-sl{position:relative;flex:none;width:calc(var(--w) + 20px);height:44px;cursor:pointer;touch-action:none;border-radius:12px;-webkit-tap-highlight-color:transparent;outline-offset:-3px}
+.snd-tr{position:absolute;left:10px;right:10px;top:50%;height:6px;margin-top:-3px;border-radius:99px;background:var(--surface-3,#3a3d46);overflow:hidden}
+.snd-fill{position:absolute;inset:0;border-radius:inherit;background:var(--ink);transform-origin:left center;transform:scaleX(var(--v,.7));transition:transform .15s var(--ease,ease)}
+.snd-th{position:absolute;top:50%;left:calc(10px - var(--th) / 2);width:var(--th);height:var(--th);margin-top:calc(var(--th) / -2);border-radius:50%;background:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.45);transform:translateX(calc(var(--v,.7) * var(--w)));transition:transform .15s var(--ease,ease),box-shadow .15s}
+.snd-th::after{content:"";position:absolute;inset:-7px;border-radius:50%;background:var(--ink);opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
+@media (hover:hover){.snd-sl:hover .snd-th::after{opacity:.14;transform:none}}
+.snd.drag .snd-th::after{opacity:.2;transform:none}
+.snd.drag .snd-fill,.snd.drag .snd-th{transition:none}
+.snd[data-level=mute] .snd-fill,.snd[data-level=mute] .snd-th{opacity:.45}
+.snd-sl:focus{outline:none}
+.snd-sl:focus-visible{outline:3px solid var(--focus,#7fb0ff)}
+/* phones: just the button; it opens a small panel with a mute button, the slider and the level */
+@media (max-width:760px){
+  .snd{--w:132px;--th:22px;margin-right:-8px}
+  .snd-pop{position:absolute;top:calc(100% + 6px);right:0;gap:2px;padding:4px 14px 4px 4px;background:var(--surface,var(--bg));border:1px solid var(--line-2,var(--line));border-radius:18px;box-shadow:0 12px 32px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(-6px) scale(.97);transform-origin:top right;transition:opacity .15s,transform .15s,visibility 0s .15s}
+  .snd.open .snd-pop{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .2s var(--ease-out,ease-out),visibility 0s}
+  .snd-mute{display:grid}
+  .snd-val{display:block;min-width:3.4em;text-align:right;font:700 15px/1 var(--font-display,system-ui),sans-serif;font-variant-numeric:tabular-nums}
+  .snd.open .snd-btn:not(.snd-mute){background:var(--surface-2,rgba(127,127,127,.15))}
+}
+@media (max-width:360px){.snd{--w:112px}}
+@media (prefers-reduced-motion:reduce){.snd-btn,.snd-btn *,.snd-fill,.snd-th,.snd-th::after,.snd-pop,.snd.open .snd-pop{transition:none!important}}
+/* very short screens (a phone on its side): give the space back to the page */
+@media (max-height:480px){header{position:static}html{scroll-padding-top:0}}
 </style>
-<link rel="stylesheet" href="/sound.css">
 <script src="/sound.js" defer></script>
 <script src="/report.js" defer></script>
 </head>
@@ -473,7 +513,7 @@ body.on-home .about .credit{display:none} /* the home page already shows the cre
   <div class="snd" id="snd" role="group" aria-label="Sound" data-snd="off"><button type="button" class="snd-btn" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z"/><path class="w1" d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="m15.8 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg></button><div class="snd-pop" id="snd-pop"><button type="button" class="snd-btn snd-mute" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z"/><path class="w1" d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="m15.8 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg></button><div class="snd-sl" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70" aria-valuetext="70%"><span class="snd-tr"><span class="snd-fill"></span></span><span class="snd-th"></span></div><output class="snd-val">70%</output></div></div>
 </div></header>
 <main class="wrap" id="app">
-  <section class="view on boot" id="v-home"><h1>FAC-C Practice Exam</h1><p class="lede">Loading 500 practice questions…</p></section>
+  <section class="view on boot" id="v-home"><div class="hero"><h1>FAC-C Practice Exam</h1><p class="lede">500 original, scenario-based questions for CON 3990V, written for the Revolutionary FAR Overhaul and the October 1, 2025 thresholds.</p></div></section>
   <section class="view" id="v-setup"></section>
   <section class="view" id="v-play"></section>
   <section class="view" id="v-sum"></section>
@@ -705,6 +745,7 @@ function refocus(view, key) {
   }
   if (el) el.focus({ preventScroll: true });
 }
+let shown = false;
 function show(name) {
   const fk = focusKey();
   if (name === 'setup' && view !== 'setup') topicsOpen = false;
@@ -719,7 +760,8 @@ function show(name) {
   if (name !== 'play') snd('quiet');
   render(name);
   const v = $('#v-' + name);
-  v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
+  if (shown) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  shown = true; /* the first screen of a visit appears without the entrance animation: it is already on screen */
   window.scrollTo(0, 0);
   refocus(v, fk && {});
 }
@@ -734,13 +776,17 @@ function topicRows(st, withBtn) {
 }
 
 function rHome() {
-  $('#v-home').classList.remove('boot');
+  const v = $('#v-home');
+  v.classList.remove('boot');
   const st = stats(), ex = S.exam, fdue = CARDS.filter(c => fcTest.due(c.id)).length;
-  $('#v-home').innerHTML = `
-  <div class="hero">
-  <h1>FAC-C Practice Exam</h1>
-  <p class="lede">${QS.length} original, scenario-based questions for CON 3990V, written for the Revolutionary FAR Overhaul and the October 1, 2025 thresholds.</p>
-  </div>
+  /* The hero is also in the page's HTML, so it shows at the first paint, before this script has read the questions.
+     That element is kept (redrawing it would make the page's largest text paint again, later); the rest is drawn after it. */
+  const lede = `${QS.length} original, scenario-based questions for CON 3990V, written for the Revolutionary FAR Overhaul and the October 1, 2025 thresholds.`;
+  let hero = v.firstElementChild;
+  if (!hero || !hero.classList.contains('hero')) { v.innerHTML = '<div class="hero"><h1>FAC-C Practice Exam</h1><p class="lede"></p></div>'; hero = v.firstElementChild; }
+  const lp = hero.querySelector('.lede'); if (lp.textContent !== lede) lp.textContent = lede;
+  while (hero.nextSibling) hero.nextSibling.remove();
+  hero.insertAdjacentHTML('afterend', `
   ${ex ? `<div class="resume"><p><b>Exam in progress.</b> ${Object.keys(ex.ans).length} of ${ex.ids.length} answered, ${fmtT(EXAM_SECS - ex.el)} left on the clock.</p><button class="btn" data-act="exam-resume">Resume exam</button></div>` : ''}
   <div class="modes">
     <button class="mode t0" data-act="setup">${shape(0)}<span><b>Practice</b><small>Pick topics, how many, and which pile</small></span></button>
@@ -757,7 +803,7 @@ function rHome() {
     <div class="kpi"><b>${st.G}</b><span>got it</span></div>
   </div>
   <div class="sec-h"><h2>Readiness by topic</h2>${st.weak.length ? `<span class="note">Weakest: ${st.weak.map(w => esc(w.n)).join(', ')}</span>` : ''}</div>
-  ${topicRows(st)}`;
+  ${topicRows(st)}`);
 }
 
 function rSetup() {
