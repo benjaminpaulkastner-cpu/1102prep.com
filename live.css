@@ -152,9 +152,9 @@ kbd{font:700 12px/1.4 var(--font-display);border:1.5px solid currentColor;border
 .fblinks .others{align-self:stretch}
 .fblinks .rep{margin-top:0}
 /* source links under each explanation */
-.src{margin:10px 0 0;font-size:15px;line-height:1.55}
+.src{margin:10px 0 0;font-size:15px;line-height:1.6}
 .src b{font-weight:700;color:var(--muted)}
-.src a{color:var(--link);font-weight:700;text-underline-offset:2px;overflow-wrap:anywhere}
+.src a{color:var(--link);font-weight:700;text-underline-offset:2px;overflow-wrap:anywhere;padding:.5px 0} /* with the 24 px lines, each link is a 24 px tall target */
 .src a small{font-weight:600;color:var(--muted)}
 /* practice setup: topic summary (phone only) */
 .tsum{display:none}

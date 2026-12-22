@@ -177,9 +177,9 @@ kbd{font:700 12px/1.4 var(--font-display);border:1.5px solid currentColor;border
 .fblinks .others{align-self:stretch}
 .fblinks .rep{margin-top:0}
 /* source links under each explanation */
-.src{margin:10px 0 0;font-size:15px;line-height:1.55}
+.src{margin:10px 0 0;font-size:15px;line-height:1.6}
 .src b{font-weight:700;color:var(--muted)}
-.src a{color:var(--link);font-weight:700;text-underline-offset:2px;overflow-wrap:anywhere}
+.src a{color:var(--link);font-weight:700;text-underline-offset:2px;overflow-wrap:anywhere;padding:.5px 0} /* with the 24 px lines, each link is a 24 px tall target */
 .src a small{font-weight:600;color:var(--muted)}
 /* practice setup: topic summary (phone only) */
 .tsum{display:none}
@@ -733,17 +733,20 @@ let view = 'home';
 /* Keyboard focus when a screen is redrawn. If focus was on a control, it goes back to the same control when it is still
    there (Next, Flag, Flip ...), else to the new screen's question or heading, so Tab carries on from the top of what
    changed instead of from the footer. If nothing had focus (a page load, or a tap on a phone), focus is left alone. */
+/* focus an element that is not a control (a question, a result): it takes focus for now, and stops being focusable when focus leaves it */
+function focusQuiet(el) {
+  if (!el.hasAttribute('tabindex')) { el.setAttribute('tabindex', '-1'); el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true }); }
+  el.focus({ preventScroll: true });
+}
 function focusKey() { const a = document.activeElement; return a && a !== document.body ? { act: a.dataset && a.dataset.act, p: a.dataset && a.dataset.p, g: a.dataset && a.dataset.g } : null; }
 function refocus(view, key) {
   if (!view || !key || $('#modal').classList.contains('on')) return;
   const a = document.activeElement;
   if (a && a !== document.body && view.contains(a) && a.getClientRects().length) return;
   let el = key.act ? view.querySelector(`[data-act="${key.act}"]${key.p != null ? `[data-p="${key.p}"]` : ''}${key.g ? `[data-g="${key.g}"]` : ''}`) : null;
-  if (!el || el.disabled || !el.getClientRects().length) {
-    el = view.querySelector('#qtext, #xq, .fcard .face:not([inert]) .fbody p, h1, h2');
-    if (el && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
-  }
-  if (el) el.focus({ preventScroll: true });
+  if (el && !el.disabled && el.getClientRects().length) { el.focus({ preventScroll: true }); return; }
+  el = view.querySelector('#qtext, #xq, .fcard .face:not([inert]) .fbody p, h1, h2');
+  if (el) focusQuiet(el);
 }
 let shown = false;
 function show(name) {
@@ -928,7 +931,7 @@ function answer(p) {
   revealTiles(q, sess.ord, opt);
   $('#fbwrap').innerHTML = feedback(q, sess.ord, opt, pts, false, mile);
   /* the picked button is now disabled: keyboard focus moves to the result, and the next Tab reaches the explanation's link and the buttons */
-  if (fromTile) { const b = $('#fbwrap .banner'); if (b) { b.tabIndex = -1; b.focus({ preventScroll: true }); } }
+  if (fromTile) { const b = $('#fbwrap .banner'); if (b) focusQuiet(b); }
   /* the next step: the likelier choice is the filled button (Got it after a right answer, Still learning after a miss) */
   const foot = $('#pfoot');
   foot.innerHTML = `<button class="btn learn${ok ? ' alt' : ''}" data-act="tag" data-g="L">Still learning <kbd class="hk" aria-hidden="true">J</kbd></button><button class="btn got${ok ? '' : ' alt'}" data-act="tag" data-g="G">Got it <kbd class="hk" aria-hidden="true">K</kbd></button>`;
@@ -1285,7 +1288,7 @@ function fcFlip() {
   snd('fx', 'flip');
   [['#fcfront', fs.flip], ['#fcback', !fs.flip]].forEach(([sel, off]) => { const el = $(sel); if (off) { el.setAttribute('aria-hidden', 'true'); el.setAttribute('inert', ''); } else { el.removeAttribute('aria-hidden'); el.removeAttribute('inert'); } });
   if (fs.flip && !fs.seen[id]) { fs.seen[id] = 1; document.querySelectorAll('#fcgrade > *').forEach(el => { el.hidden = !el.hidden; }); const fb = $('#fcflip'); if (fb) fb.classList.add('ghost'); }
-  if (inFace) { const to = $(fs.flip ? '#fcback .fbody p' : '#fcfront .fbody p'); if (to) { to.tabIndex = -1; to.focus({ preventScroll: true }); } } /* the face that had focus is now hidden */
+  if (inFace) { const to = $(fs.flip ? '#fcback .fbody p' : '#fcfront .fbody p'); if (to) focusQuiet(to); } /* the face that had focus is now hidden */
   say(fs.flip ? 'Answer: ' + c.b : 'Front: ' + c.f);
 }
 /* Leitner boxes: Got it moves a new or due card up one box; Still learning sends it to box 1, due today.
