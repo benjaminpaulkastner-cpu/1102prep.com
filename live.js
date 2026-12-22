@@ -253,8 +253,9 @@ function toast(msg, ms) {
 }
 
 /* ---------------- sound ---------------- */
-/* The host's screen plays the music, the countdowns and the time's-up sound; each player's own device plays only
-   that player's correct or incorrect sound. /sound.js does the playing; without it the game runs in silence. */
+/* The host's screen plays the music, the countdown ticks, the time's-up and reveal sounds, a soft note as each player
+   joins, and the results; each player's own device plays only that player's own sounds (the pick, then correct or
+   incorrect, and the final result). /sound.js does the playing; without it the game runs in silence. */
 const snd = (what, ...args) => { try { window.SiteSound[what](...args); } catch (e) { /* no sound */ } };
 let SK = ''; /* host: what the sound is following: 'lobby', 'theme' (between questions), or a question's clock */
 function hostSound() {
@@ -329,7 +330,7 @@ let G = null;       /* host: the whole game; player: games/{CODE}/pub */
 let VK = '';        /* key of the screen now showing */
 let tickT = 0, beatT = 0;
 const H = { closing: false, busy: false, allAt: 0, ending: false, chips: new Set(), chipsHtml: '' };
-const P = { ans: {}, sent: {}, checked: {}, picking: false, said: '', due: '' };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
+const P = { ans: {}, sent: {}, checked: {}, picking: false, said: '', due: '', streak: 0 };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
 const PK = { mode: '', code: '', name: '', sel: '', note: '', pub: null, sub: null, busy: false }; /* picture picker: 'join' before joining, 'change' in the lobby */
 let PREFILL = null; /* code and name to put back in the join form */
 const HS = { topics: null, count: 10, seconds: 30 }; /* host setup choices */
@@ -343,7 +344,7 @@ function stopAll() {
   clearInterval(tickT); tickT = 0; clearInterval(beatT); beatT = 0;
   G = null; VK = ''; ROLE = ''; CODE = '';
   H.closing = H.busy = H.ending = false; H.allAt = 0;
-  P.ans = {}; P.sent = {}; P.checked = {}; P.due = '';
+  P.ans = {}; P.sent = {}; P.checked = {}; P.due = ''; P.streak = 0;
   SK = ''; snd('quiet');
   document.body.classList.remove('hosting');
 }
@@ -790,16 +791,18 @@ function hLobby() {
     </div>
     <div class="sec-h"><h2>Players</h2><span class="note" id="pcount" aria-live="polite"></span></div>
     <div class="plist" id="plist"></div>
-    <div class="go sticky"><p id="gosum"></p><button class="btn" data-act="start-game" data-primary id="startbtn">Start game <kbd class="hk">N</kbd></button></div>`);
+    <div class="go sticky"><p id="gosum"></p><button class="btn" data-act="start-game" data-primary id="startbtn">Start game <kbd class="hk" aria-hidden="true">N</kbd></button></div>`);
     say(`Game created. The code is ${spell(CODE)}.`);
     H.chipsHtml = '';
   }
   const ps = hostPlayers(), list = $('#plist'), had = document.activeElement && list.contains(document.activeElement) ? document.activeElement.dataset.u : '';
   const html = ps.length ? ps.map(p => `<span class="pchip ${p.away ? 'away' : ''} ${H.chips.has(p.uid) ? '' : 'new'}">${avHtml(p.av, 'sm')}<span class="pn">${esc(p.name)}</span>${p.away ? '<small>away</small>' : ''}<button class="x" data-act="kick" data-u="${esc(p.uid)}" aria-label="Remove ${esc(p.name)}">${XICON}</button></span>`).join('') : '<p class="note">Waiting for players to join…</p>';
+  const drawn = H.chipsHtml;
   if (html !== H.chipsHtml) {
     list.innerHTML = H.chipsHtml = html;
     if (had) { const b = list.querySelector(`[data-u="${CSS.escape(had)}"]`); if (b) b.focus(); }
   }
+  if (drawn && ps.some(p => !H.chips.has(p.uid))) snd('fx', 'join');
   ps.forEach(p => H.chips.add(p.uid));
   $('#pcount').textContent = ps.length ? plural(ps.length, 'player') : '';
   $('#gosum').textContent = `${plural(G.pub.total || 0, 'question')}, ${timeLabel(hostSettings().seconds)}.${ps.length ? '' : ' Start once someone has joined.'}`;
@@ -814,7 +817,7 @@ function hQuestion() {
     <h1 class="sr">Question ${p.qIndex + 1}</h1>
     <div class="qcard big"><p id="qtext">${esc(c.text)}</p>${ringHtml(c)}</div>
     <ol class="tiles static" aria-label="Answer choices">${(c.options || []).map((o, i) => `<li class="tile t${i}">${shape(i)}<span class="tx"><span class="sr">${SHN[i]}: </span>${esc(o)}</span></li>`).join('')}</ol>
-    <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="close-q" data-primary>End question <kbd class="hk">N</kbd></button></div>`);
+    <div class="acts"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="close-q" data-primary>End question <kbd class="hk" aria-hidden="true">N</kbd></button></div>`);
     say(`Question ${p.qIndex + 1} of ${p.total}. ${c.text}`);
   }
   startTick(hostTick);
@@ -910,8 +913,9 @@ function hReveal() {
   </div>
   <ol class="tiles static" aria-label="Answer choices with how many picked each">${(c.options || []).map((o, i) => `<li class="tile t${i} ${i === r.correct ? 'right' : 'out'}">${shape(i, i === r.correct ? '' : 'c' + i)}<span class="tx"><span class="sr">${i === r.correct ? 'Correct answer. ' : ''}${SHN[i]}: </span>${esc(o)}</span><span class="cnt"><span class="sr">picked by </span>${counts[i]}</span></li>`).join('')}</ol>
   ${r.explanation || srcList(r.src).length ? `<div class="fb"><div class="why r"><b>Why</b>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div></div>` : ''}
-  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk">N</kbd></button></div>`);
+  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk" aria-hidden="true">N</kbd></button></div>`);
   say(`The answer is ${c.options[r.correct]}. ${plural(right, 'player')} got it right.`);
+  snd('fx', 'reveal', { delay: 0.15 });
 }
 function hBoard() {
   stopTick();
@@ -922,7 +926,7 @@ function hBoard() {
   <div class="topline"><h1>Leaderboard</h1><span class="note">After question ${p.qIndex + 1} of ${p.total}</span></div>
   ${r.length ? lbList(r.slice(0, 5), '', true) : '<p class="lede">No players.</p>'}
   ${r.length > 5 ? `<p class="note">${plural(r.length - 5, 'more player')} not shown.</p>` : ''}
-  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="${last ? 'final' : 'next'}" data-primary>${last ? 'Final results' : 'Next question'} <kbd class="hk">N</kbd></button></div>`);
+  <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="${last ? 'final' : 'next'}" data-primary>${last ? 'Final results' : 'Next question'} <kbd class="hk" aria-hidden="true">N</kbd></button></div>`);
   if (r[0]) say(`${r[0].name} leads with ${plural(r[0].score, 'point')}.`);
 }
 function hFinal() {
@@ -935,7 +939,7 @@ function hFinal() {
   ${r.length ? podium(r) : '<p class="lede">No players.</p>'}
   ${r.length > 3 ? `<h2>Everyone</h2>${lbList(r)}` : ''}
   <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="again" data-primary>Play again with the same players</button></div>`);
-  if (r[0]) say(`Final results. ${r[0].name} wins with ${plural(r[0].score, 'point')}.`);
+  if (r[0]) { say(`Final results. ${r[0].name} wins with ${plural(r[0].score, 'point')}.`); snd('fx', 'results'); burst($('.podium .p1 .blk')); }
 }
 async function setStatus(s) {
   if (H.busy) return;
@@ -1075,7 +1079,7 @@ function pQuestion() {
       render(key, `${head}
       <h1 class="sr">Question ${p.qIndex + 1}</h1>
       <div class="qcard"><p id="qtext">${esc(c.text)}</p>${ringHtml(c)}</div>
-      <div class="tiles" role="group" aria-labelledby="qtext">${(c.options || []).map((o, i) => `<button class="tile t${i}" data-act="ans" data-p="${i}" aria-label="${SHN[i]}, key ${i + 1}: ${esc(o)}">${shape(i)}<span class="tx">${esc(o)}</span><kbd>${i + 1}</kbd></button>`).join('')}</div>`);
+      <div class="tiles" role="group" aria-labelledby="qtext" data-snd="off">${(c.options || []).map((o, i) => `<button class="tile t${i}" data-act="ans" data-p="${i}">${shape(i)}<span class="sr">${SHN[i]}, key ${i + 1}: </span><span class="tx">${esc(o)}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>`);
       say(`Question ${p.qIndex + 1} of ${p.total}. ${c.text}`);
     } else {
       const pick = typeof mine === 'number' ? mine : -1;
@@ -1099,6 +1103,7 @@ async function answer(pos) {
   const k = G.qKey, c = G.current || {};
   if (P.ans[k] !== undefined || (c.endsAt && sNow() > c.endsAt + GRACE)) return;
   P.ans[k] = pos; P.sent[k] = false;
+  snd('fx', 'select');
   pQuestion();
   try {
     await db('PUT', `games/${CODE}/answers/${k}/${ME.uid}`, { pos, at: SV }, true);
@@ -1140,7 +1145,7 @@ function pReveal() {
   ${typeof mine === 'number' && mine !== r.correct ? `<div class="why w"><b>Your answer</b><div class="opt">${shape(mine, 'c' + mine)}<span>${esc((c.options || [])[mine])}</span></div></div>` : ''}</div>`);
   say(`${head}. ${ok ? plural(gained, 'point') + '. ' : ''}You are ${ordinal(meR.rank)} of ${rk.length}. The answer is ${(c.options || [])[r.correct]}.`);
   if (ok) burst($('.res'));
-  if (P.due === k) { P.due = ''; snd('fx', ok ? 'correct' : 'incorrect'); } /* once, and not again if this screen is reloaded */
+  if (P.due === k) { P.due = ''; P.streak = ok ? P.streak + 1 : 0; snd('fx', ok ? 'correct' : 'incorrect', { streak: P.streak }); } /* once, and not again if this screen is reloaded */
 }
 function pBoard() {
   stopTick();
@@ -1169,6 +1174,7 @@ function pFinal() {
   <p class="note">Stay on this page if your host is starting another round.</p></div>`);
   say(`Final results. You finished ${ordinal(meR.rank)} of ${rk.length} with ${plural(meR.score, 'point')}.`);
   if (meR.rank === 1) burst($('.podium .p1 .blk'));
+  snd('fx', meR.rank <= 3 ? 'results' : 'done');
 }
 function removed() {
   LS.del('live-last-player');
@@ -1179,12 +1185,21 @@ function removed() {
 
 /* ---------------- modal and confetti (as on the main page) ---------------- */
 let modalDone = null, lastFocus = null;
+/* While a dialog is open, the page behind it is inert, and Tab and Shift+Tab go round the dialog's own controls. */
+function behind(on) { document.querySelectorAll('body > header, body > main, body > footer').forEach(el => { el.inert = on; }); }
+function trapTab(e) {
+  const box = $('#mbox'), f = [...box.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length);
+  if (!f.length) { e.preventDefault(); return; }
+  const a = document.activeElement, first = f[0], last = f[f.length - 1];
+  if (e.shiftKey ? (a === first || !box.contains(a)) : (a === last || !box.contains(a))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+}
 function openModal(html) {
   lastFocus = document.activeElement;
   $('#mbox').innerHTML = html; $('#modal').classList.add('on');
+  behind(true); /* the page behind the dialog can't be reached while it is open */
 }
 function closeModal(v) {
-  $('#modal').classList.remove('on'); $('#mbox').innerHTML = '';
+  $('#modal').classList.remove('on'); behind(false); $('#mbox').innerHTML = '';
   const d = modalDone; modalDone = null; if (d) d(v);
   if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();
 }
@@ -1401,7 +1416,7 @@ document.addEventListener('keydown', e => {
   const opt = e.target && e.target.closest && e.target.closest('.avopt');
   if (opt && !e.metaKey && !e.ctrlKey && !e.altKey && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) { e.preventDefault(); return pickMove(opt, e.key); }
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-  if ($('#modal').classList.contains('on')) { if (e.key === 'Escape') closeModal(false); return; }
+  if ($('#modal').classList.contains('on')) { if (e.key === 'Escape') closeModal(false); else if (e.key === 'Tab') trapTab(e); return; }
   const t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   const k = e.key.toLowerCase();
