@@ -63,6 +63,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--field:#7b7f8a;--bg:#131418;--surface:#1b1d23;--surface-2:#24272e;--surface-3:#30333b;--line:#2a2d35;--line-2:#3b3f49;--ink:#f1f1f3;--muted:#a9acb5;--yellow:#d89e00;--meter:#4c8df5;--ok:#3fae5d;--bad:#ef5b60;--okbg:#14301e;--badbg:#3a191c;--okline:#285f37;--badline:#6e2c31;--btn:#f1f1f3;--btnink:#131418;--link:#8ab8ff;--focus:#8ab8ff;--press:0 4px 0 rgba(0,0,0,.55);--lift:0 18px 44px rgba(0,0,0,.55);color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+[tabindex="-1"]:focus{outline:none}
 html,body{margin:0}
 html{height:100%;scroll-padding-top:calc(var(--hdr) + 12px);-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--font-body);overflow-x:clip;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
@@ -198,7 +199,7 @@ kbd{font:700 12px/1.4 var(--font-display);border:1.5px solid currentColor;border
 .prog i{display:block;height:100%;width:100%;border-radius:inherit;background:var(--ink);transform:translateX(calc(var(--p,0) * 100% - 100%));transition:transform var(--slow) var(--ease-out);animation:progin var(--slow) var(--ease-out) backwards}
 @keyframes progin{from{transform:translateX(calc(var(--from,0) * 100% - 100%))}}
 .meta{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:var(--s3);font-size:14px;font-weight:700;color:var(--muted)}
-.meta .dot{opacity:.6}
+.meta .dot{color:var(--muted);}
 .meta .diff-e{color:var(--ok)}.meta .diff-h{color:var(--bad)}
 .score{margin-left:auto;display:flex;gap:6px;align-items:center}
 .stat{display:inline-flex;align-items:baseline;gap:5px;background:var(--surface);border-radius:999px;padding:5px 11px;color:var(--ink);font:800 14px/1.2 var(--font-display);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -276,7 +277,7 @@ kbd{font:700 12px/1.4 var(--font-display);border:1.5px solid currentColor;border
 .exbar .fl{display:inline-flex;align-items:center;gap:6px;margin-left:4px;font:700 14px/1 var(--font-body);color:var(--muted)}
 .exbar .fl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--yellow)}
 .clock.low{color:var(--bad)}
-.exbar{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s3)}
+.exbar{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s3);padding-top:6px} /* room for the focus ring under the sticky strip */
 .exbar .sp{flex:1}
 .exnav{display:flex;gap:10px}
 .exnav .btn{flex:1 1 0;padding-left:12px;padding-right:12px}
@@ -689,7 +690,23 @@ function stats() {
 
 /* ---------------- views ---------------- */
 let view = 'home';
+/* Keyboard focus when a screen is redrawn. If focus was on a control, it goes back to the same control when it is still
+   there (Next, Flag, Flip ...), else to the new screen's question or heading, so Tab carries on from the top of what
+   changed instead of from the footer. If nothing had focus (a page load, or a tap on a phone), focus is left alone. */
+function focusKey() { const a = document.activeElement; return a && a !== document.body ? { act: a.dataset && a.dataset.act, p: a.dataset && a.dataset.p, g: a.dataset && a.dataset.g } : null; }
+function refocus(view, key) {
+  if (!view || !key || $('#modal').classList.contains('on')) return;
+  const a = document.activeElement;
+  if (a && a !== document.body && view.contains(a) && a.getClientRects().length) return;
+  let el = key.act ? view.querySelector(`[data-act="${key.act}"]${key.p != null ? `[data-p="${key.p}"]` : ''}${key.g ? `[data-g="${key.g}"]` : ''}`) : null;
+  if (!el || el.disabled || !el.getClientRects().length) {
+    el = view.querySelector('#qtext, #xq, .fcard .face:not([inert]) .fbody p, h1, h2');
+    if (el && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  }
+  if (el) el.focus({ preventScroll: true });
+}
 function show(name) {
+  const fk = focusKey();
   if (name === 'setup' && view !== 'setup') topicsOpen = false;
   if (name === 'fsetup' && view !== 'fsetup') decksOpen = false;
   view = name;
@@ -704,6 +721,7 @@ function show(name) {
   const v = $('#v-' + name);
   v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   window.scrollTo(0, 0);
+  refocus(v, fk && {});
 }
 function render(name) { ({ home: rHome, setup: rSetup, rapid: rRapid, xintro: rXintro, dash: rDash, xres: rXres, sum: rSum, play: () => {}, exam: rExam, fsetup: rFsetup, fc: rFc, fsum: rFsum })[name](); }
 
@@ -797,6 +815,7 @@ function freshOrd(id) {
 function stopQTimer() { if (qTimer) { cancelAnimationFrame(qTimer); qTimer = null; } snd('quiet'); }
 
 function renderQ() {
+  const fk = focusKey();
   stopQTimer();
   const id = sess.ids[sess.i], q = BY[id];
   sess.ord = freshOrd(id); sess.state = 'ask'; sess.pick = undefined; sess.t0 = performance.now();
@@ -833,6 +852,7 @@ function renderQ() {
     const t0 = sess.t0;
     snd('countdown', T, () => T - (performance.now() - t0) / 1000, true);
   }
+  refocus($('#v-play'), fk);
 }
 
 function answer(p) {
@@ -858,8 +878,11 @@ function answer(p) {
   /* the sound: a little higher with each answer in a streak, a flourish at a milestone, a soft low pair for a miss */
   if (ok) { snd('fx', 'correct', { streak: sess.streak }); if (mile) snd('fx', 'streak', { delay: 0.16 }); }
   else snd('fx', 'incorrect');
+  const fromTile = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tiles'));
   revealTiles(q, sess.ord, opt);
   $('#fbwrap').innerHTML = feedback(q, sess.ord, opt, pts, false, mile);
+  /* the picked button is now disabled: keyboard focus moves to the result, and the next Tab reaches the explanation's link and the buttons */
+  if (fromTile) { const b = $('#fbwrap .banner'); if (b) { b.tabIndex = -1; b.focus({ preventScroll: true }); } }
   /* the next step: the likelier choice is the filled button (Got it after a right answer, Still learning after a miss) */
   const foot = $('#pfoot');
   foot.innerHTML = `<button class="btn learn${ok ? ' alt' : ''}" data-act="tag" data-g="L">Still learning <kbd class="hk" aria-hidden="true">J</kbd></button><button class="btn got${ok ? '' : ' alt'}" data-act="tag" data-g="G">Got it <kbd class="hk" aria-hidden="true">K</kbd></button>`;
@@ -1003,6 +1026,7 @@ function newExam() {
 }
 let exDir = 0, exProg = null;
 function rExam() {
+  const fk = focusKey();
   const ex = S.exam; if (!ex) { show('xintro'); return; }
   const id = ex.ids[ex.i], q = BY[id], ord = ex.ord[id], a = ex.ans[id];
   const answered = Object.keys(ex.ans).length, flagged = Object.keys(ex.flag).length;
@@ -1023,6 +1047,7 @@ function rExam() {
   </div>
   <div class="stage-foot exnav"><button class="btn ghost" data-act="exam-prev" ${ex.paused || !ex.i ? 'disabled' : ''}>${CHEV(0)}<span class="lbl">Previous</span></button><button class="btn ${ex.flag[id] ? 'flagged' : 'ghost'}" data-act="exam-flag" aria-pressed="${!!ex.flag[id]}"${ex.paused ? ' disabled' : ''}>${ex.flag[id] ? 'Flagged' : 'Flag'}<span class="lbl2"> for review</span> <kbd class="hk" aria-hidden="true">F</kbd></button>${ex.i < ex.ids.length - 1 ? `<button class="btn next" data-act="exam-next"${ex.paused ? ' disabled' : ''}>Next${CHEV(1)}</button>` : `<button class="btn next" data-act="exam-submit"${ex.paused ? ' disabled' : ''}>Finish and submit</button>`}</div>
   </div>`;
+  refocus($('#v-exam'), fk);
   if (!exT) examClockStart();
 }
 function examClockStart() { examClockStop(); exLast = performance.now(); exT = setInterval(examTick, 500); }
@@ -1179,6 +1204,7 @@ function repCard(c) {
   return `<a class="rep" data-report="c" data-id="${c.id}" href="mailto:${FEEDBACK}?subject=${encodeURIComponent('FAC-C flashcard ' + c.id + ': problem report')}">Report a problem with this card</a>`;
 }
 function rFc() {
+  const fk = focusKey();
   if (!fs) { $('#v-fc').innerHTML = ''; return; }
   const n = fs.ids.length, id = fs.ids[fs.i], c = CBY[id], rev = !!fs.seen[id], g = fs.g[id];
   const off = on => on ? ' aria-hidden="true" inert' : '';
@@ -1201,16 +1227,19 @@ function rFc() {
     <div class="fcrow fcnav"><button class="btn ghost fcarrow" data-act="fc-prev"${fs.i ? '' : ' disabled'}>${CHEV(0)}<span class="lbl">Previous</span><kbd class="hk" aria-hidden="true">&larr;</kbd></button><button class="btn fcflip${rev ? ' ghost' : ''}" id="fcflip" data-act="fc-flip" data-snd="off">Flip <kbd class="hk" aria-hidden="true">Space</kbd></button><button class="btn ghost fcarrow" data-act="fc-next"><span class="lbl">${fs.i < n - 1 ? 'Next' : 'Finish'}</span>${CHEV(1)}<kbd class="hk" aria-hidden="true">&rarr;</kbd></button></div>
   </div></div>`;
   fs.dir = 0;
+  refocus($('#v-fc'), fk);
 }
 function fcFlip() {
   if (!fs || view !== 'fc') return;
   const id = fs.ids[fs.i], c = CBY[id], card = $('#fcard');
   if (!card) return;
+  const a = document.activeElement, inFace = !!(a && a.closest && a.closest('#fcfront, #fcback'));
   fs.flip = !fs.flip;
   card.classList.toggle('flipped', fs.flip);
   snd('fx', 'flip');
   [['#fcfront', fs.flip], ['#fcback', !fs.flip]].forEach(([sel, off]) => { const el = $(sel); if (off) { el.setAttribute('aria-hidden', 'true'); el.setAttribute('inert', ''); } else { el.removeAttribute('aria-hidden'); el.removeAttribute('inert'); } });
   if (fs.flip && !fs.seen[id]) { fs.seen[id] = 1; document.querySelectorAll('#fcgrade > *').forEach(el => { el.hidden = !el.hidden; }); const fb = $('#fcflip'); if (fb) fb.classList.add('ghost'); }
+  if (inFace) { const to = $(fs.flip ? '#fcback .fbody p' : '#fcfront .fbody p'); if (to) { to.tabIndex = -1; to.focus({ preventScroll: true }); } } /* the face that had focus is now hidden */
   say(fs.flip ? 'Answer: ' + c.b : 'Front: ' + c.f);
 }
 /* Leitner boxes: Got it moves a new or due card up one box; Still learning sends it to box 1, due today.
