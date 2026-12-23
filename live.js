@@ -253,9 +253,9 @@ function toast(msg, ms) {
 }
 
 /* ---------------- sound ---------------- */
-/* The host's screen plays the music, the countdown ticks, the time's-up and reveal sounds, a soft note as each player
-   joins, and the results; each player's own device plays only that player's own sounds (the pick, then correct or
-   incorrect, and the final result). /sound.js does the playing; without it the game runs in silence. */
+/* The host's screen plays the soundtrack: the lobby music, each question's countdown, the time's-up sound and the music
+   between questions. Each player's own device plays only that player's own sounds (the pick, then correct or incorrect,
+   and the final result). /sound.js does the playing; without it the game runs in silence. */
 const snd = (what, ...args) => { try { window.SiteSound[what](...args); } catch (e) { /* no sound */ } };
 let SK = ''; /* host: what the sound is following: 'lobby', 'theme' (between questions), or a question's clock */
 function hostSound() {
@@ -797,12 +797,10 @@ function hLobby() {
   }
   const ps = hostPlayers(), list = $('#plist'), had = document.activeElement && list.contains(document.activeElement) ? document.activeElement.dataset.u : '';
   const html = ps.length ? ps.map(p => `<span class="pchip ${p.away ? 'away' : ''} ${H.chips.has(p.uid) ? '' : 'new'}">${avHtml(p.av, 'sm')}<span class="pn">${esc(p.name)}</span>${p.away ? '<small>away</small>' : ''}<button class="x" data-act="kick" data-u="${esc(p.uid)}" aria-label="Remove ${esc(p.name)}">${XICON}</button></span>`).join('') : '<p class="note">Waiting for players to join…</p>';
-  const drawn = H.chipsHtml;
   if (html !== H.chipsHtml) {
     list.innerHTML = H.chipsHtml = html;
     if (had) { const b = list.querySelector(`[data-u="${CSS.escape(had)}"]`); if (b) b.focus(); }
   }
-  if (drawn && ps.some(p => !H.chips.has(p.uid))) snd('fx', 'join');
   ps.forEach(p => H.chips.add(p.uid));
   $('#pcount').textContent = ps.length ? plural(ps.length, 'player') : '';
   $('#gosum').textContent = `${plural(G.pub.total || 0, 'question')}, ${timeLabel(hostSettings().seconds)}.${ps.length ? '' : ' Start once someone has joined.'}`;
@@ -915,7 +913,6 @@ function hReveal() {
   ${r.explanation || srcList(r.src).length ? `<div class="fb"><div class="why r"><b>Why</b>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div></div>` : ''}
   <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk" aria-hidden="true">N</kbd></button></div>`);
   say(`The answer is ${c.options[r.correct]}. ${plural(right, 'player')} got it right.`);
-  snd('fx', 'reveal', { delay: 0.15 });
 }
 function hBoard() {
   stopTick();
@@ -939,7 +936,7 @@ function hFinal() {
   ${r.length ? podium(r) : '<p class="lede">No players.</p>'}
   ${r.length > 3 ? `<h2>Everyone</h2>${lbList(r)}` : ''}
   <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="again" data-primary>Play again with the same players</button></div>`);
-  if (r[0]) { say(`Final results. ${r[0].name} wins with ${plural(r[0].score, 'point')}.`); snd('fx', 'results'); burst($('.podium .p1 .blk')); }
+  if (r[0]) { say(`Final results. ${r[0].name} wins with ${plural(r[0].score, 'point')}.`); burst($('.podium .p1 .blk')); }
 }
 async function setStatus(s) {
   if (H.busy) return;

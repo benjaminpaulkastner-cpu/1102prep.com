@@ -1,29 +1,41 @@
-/* 1102prep.com sound: short, soft sound effects made in the browser, the Live game host's music, and the volume
-   control in the header. Both pages (index.html and live.html) load this file. A page says what should be heard
-   through window.SiteSound; this file does the rest, and stays silent when sound is muted or the browser isn't
-   allowing sound yet (no sound plays until the visitor's first click, tap or key press).
+/* 1102prep.com sound: the site's recorded soundtrack, a few small generated effects, and the volume control in the
+   header. Both pages (index.html and live.html) load this file. A page says what should be heard through
+   window.SiteSound; this file does the rest, and stays silent when sound is muted, a file is missing, or the browser
+   isn't allowing sound yet (no sound plays until the visitor's first click, tap or key press).
 
-   Every sound, the host's music included, is generated with the Web Audio API, so there are no audio files to
-   download and everything comes from one small set of soft, rounded voices. It all goes through one gain node, so
-   the volume control also works on iPhones and iPads (they ignore the volume of an <audio> tag).
+   The recordings are in /audio (see SOUNDS below) and are downloaded only when a screen needs them. They are played
+   with the Web Audio API, so the volume control also works on iPhones and iPads (they ignore the volume of an <audio>
+   tag), and a countdown can start partway through, so it lines up with the question's clock.
 
    Effects (SiteSound.fx(name)):
+     recorded:  correct, incorrect, flip, timesup
+     generated, for moments that have no recording:
      tap        any button or link (pages turn it off for controls that have their own sound: data-snd="off")
      select     an answer is picked (the exam uses only this, so a sound never gives an answer away)
-     correct    a right answer; { streak: n } raises the pitch a little as a streak grows
-     incorrect  a wrong answer or time's up: low, short and gentle
      streak     a streak milestone (3, 5, 10, 15 ...)
-     flip       a flashcard turns over
-     tick       timer warning, one per second for the last 5 seconds (SiteSound.countdown schedules these)
      warn       a one-off timer warning (the exam's 10-minute and 1-minute marks)
      done       an exam or session is finished
-     timesup    Live game: a question's clock has run out
-     reveal     Live game: the answer is shown on the host's screen
-     join       Live game: a player joined the lobby
-     results    a strong result: Live game podium, a passing exam, a cleared review pile
+     results    a strong result: a passing exam, a cleared review pile, a top-three Live game finish
      preview    the volume slider was let go, so you hear the new level */
 (() => {
 'use strict';
+
+/* ---------------- the recordings ---------------- */
+/* Each one's file in /audio, and how loud it plays next to the others (0 to 1).
+   To change a sound, replace its file and keep the name. A file that isn't there is skipped. */
+const SOUNDS = {
+  correct: ['correct.mp3', 0.9],
+  incorrect: ['incorrect.mp3', 0.9],
+  timesup: ['times-up.mp3', 0.9],
+  flip: ['flip.mp3', 0.8],
+  count20: ['countdown-20.mp3', 0.75],
+  count30: ['countdown-30.mp3', 0.75],
+  count60: ['countdown-60.mp3', 0.75],
+  lobby: ['lobby.mp3', 0.7],
+  theme: ['in-game-lobby.mp3', 0.6]
+};
+const LEN = { count20: 20, count30: 30, count60: 60 }; /* seconds into each countdown when time runs out */
+const countFor = secs => (secs <= 20 ? 'count20' : secs <= 30 ? 'count30' : 'count60'); /* 45 seconds uses the last 45 of the 60-second countdown */
 
 /* ---------------- settings ---------------- */
 const KEY = 'site-sound'; /* saved in this browser for the whole site: { v: volume 1-100, m: muted } */
@@ -41,8 +53,10 @@ read();
 
 /* ---------------- audio system ---------------- */
 const AC = window.AudioContext || window.webkitAudioContext;
+const Decoder = window.OfflineAudioContext || window.webkitOfflineAudioContext;
 let ctx = null;     /* created on the first click, tap or key press, never before */
-let out = null;     /* the volume: every sound goes through this gain node */
+let out = null;     /* the volume for the generated effects */
+let recOut = null;  /* the volume for the recordings: straight to the speakers, so they sound exactly as they were made */
 let fxBus = null, room = null, noiseBuf = null;
 let wakeAt = 0;     /* when we last asked a suspended context to start; sounds scheduled meanwhile still play */
 let voices = 0;     /* effect voices sounding right now, so bursts of sound never pile up */
@@ -52,6 +66,9 @@ function build() {
   ctx = new AC({ latencyHint: 'interactive' });
   out = ctx.createGain();
   out.gain.value = level();
+  recOut = ctx.createGain();
+  recOut.gain.value = level();
+  recOut.connect(ctx.destination);
   /* a gentle limiter, so stacked sounds never clip on small speakers */
   const lim = ctx.createDynamicsCompressor();
   lim.threshold.value = -12; lim.knee.value = 8; lim.ratio.value = 6; lim.attack.value = 0.003; lim.release.value = 0.15;
@@ -65,7 +82,11 @@ function build() {
   room.connect(conv); conv.connect(out);
   noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.6), ctx.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  ctx.onstatechange = () => { if (ctx.state === 'running') sync(); };
+  ctx.onstatechange = () => {
+    if (ctx.state !== 'running') return;
+    if (now && now.w.left) { stopMusic(now); now = null; } /* an interrupted countdown picks up where the clock is now */
+    sync();
+  };
   /* older iPhones need one sound started inside the tap itself */
   const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0);
 }
@@ -87,15 +108,14 @@ const live = () => !!ctx && level() > 0 && !document.hidden && (ctx.state === 'r
 /* ---------------- the voices ---------------- */
 const st = n => Math.pow(2, n / 12);
 const N = { C4: 261.63, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98 };
-function done(nodes, end, uncounted) {
-  if (!uncounted) voices++;
+function done(nodes, end) {
+  voices++;
   const last = nodes[0];
-  last.onended = () => { if (!uncounted) voices--; nodes.forEach(n => { try { n.disconnect(); } catch (e) { /* already gone */ } }); };
+  last.onended = () => { voices--; nodes.forEach(n => { try { n.disconnect(); } catch (e) { /* already gone */ } }); };
   nodes.forEach(n => { if (n.stop) n.stop(end); });
 }
 /* A soft, rounded tone: a sine with a quiet octave above it, a quick attack and a smooth exponential fade.
-   o: h octave level, lp tone (low-pass Hz), bend pitch glide ratio, a attack seconds, wet room level,
-      bus where it goes (the effects by default), music: part of the music, so not counted as an effect voice */
+   o: h octave level, lp tone (low-pass Hz), bend pitch glide ratio, a attack seconds, wet room level */
 function tone(t, f, dur, gain, o = {}) {
   const a = o.a || 0.005, end = t + a + dur + 0.05;
   const osc = ctx.createOscillator(), oct = ctx.createOscillator(), og = ctx.createGain(), env = ctx.createGain(), lp = ctx.createBiquadFilter();
@@ -107,12 +127,12 @@ function tone(t, f, dur, gain, o = {}) {
   env.gain.setValueAtTime(0.0001, t);
   env.gain.linearRampToValueAtTime(gain, t + a);
   env.gain.exponentialRampToValueAtTime(0.0001, t + a + dur);
-  osc.connect(env); oct.connect(og); og.connect(env); env.connect(lp); lp.connect(o.bus || fxBus);
+  osc.connect(env); oct.connect(og); og.connect(env); env.connect(lp); lp.connect(fxBus);
   const send = o.wet == null ? 1 : o.wet;
   let sg = null;
   if (send > 0) { sg = ctx.createGain(); sg.gain.value = send; lp.connect(sg); sg.connect(room); }
   osc.start(t); oct.start(t);
-  done([osc, oct, og, env, lp].concat(sg ? [sg] : []), end, o.music);
+  done([osc, oct, og, env, lp].concat(sg ? [sg] : []), end);
 }
 /* filtered noise with a moving band: a soft whoosh or shimmer */
 function air(t, dur, gain, f0, f1, q) {
@@ -133,26 +153,12 @@ const arp = (t, notes, gap, dur, gain, o) => notes.forEach((f, i) => tone(t + i 
 const FX = {
   tap: [45, t => tone(t, 820, 0.035, 0.07, { h: 0, lp: 2400, bend: 0.82, a: 0.002, wet: 0 })],
   select: [60, t => tone(t, N.G5, 0.11, 0.13, { h: 0.1, lp: 3000, wet: 0.5 })],
-  correct: [120, (t, o) => {
-    const k = Math.min(Math.max(((o && o.streak) || 1) - 1, 0), 7); /* one semitone higher per answer in the streak, up to a fifth */
-    tone(t, N.E5 * st(k), 0.2, 0.15);
-    tone(t + 0.085, N.B5 * st(k), 0.42, 0.15);
-  }],
-  incorrect: [120, t => {
-    tone(t, N.E4, 0.2, 0.14, { h: 0.06, lp: 1500, wet: 0.6 });
-    tone(t + 0.13, N.C4, 0.34, 0.13, { h: 0.05, lp: 1300, wet: 0.6 });
-  }],
   streak: [400, t => {
     arp(t, [N.G5, N.B5, N.D6, N.G6], 0.065, 0.32, 0.085, { h: 0.12 });
     air(t + 0.05, 0.42, 0.018, 5000, 9000, 1.2);
   }],
-  flip: [90, t => air(t, 0.2, 0.16, 520, 2600, 0.7)],
-  tick: [250, (t, o) => tone(t, o && o.last ? N.E6 : N.C6, 0.06, 0.085, { h: 0, lp: 2600, bend: 0.94, a: 0.002, wet: 0.4 })],
   warn: [1500, t => { tone(t, N.A5, 0.22, 0.11); tone(t + 0.2, N.A5, 0.34, 0.1); }],
   done: [800, t => arp(t, [N.C5, N.E5, N.G5, N.C6], 0.09, 0.9, 0.09, { h: 0.14 })],
-  timesup: [800, t => { tone(t, N.G5, 0.3, 0.14); tone(t + 0.17, N.C5, 0.62, 0.14, { h: 0.1 }); }],
-  reveal: [500, t => arp(t, [N.C5, N.G5, N.C6], 0.05, 0.3, 0.075, { h: 0.12 })],
-  join: [150, t => { tone(t, N.A5, 0.1, 0.07); tone(t + 0.06, N.E6, 0.16, 0.06); }],
   results: [1500, t => {
     arp(t, [N.C5, N.E5, N.G5, N.C6, N.E6], 0.08, 0.5, 0.075, { h: 0.12 });
     [N.C5, N.E5, N.G5].forEach(f => tone(t + 0.42, f, 1.3, 0.05, { a: 0.08, h: 0.08 }));
@@ -160,8 +166,10 @@ const FX = {
   }],
   preview: [120, t => { tone(t, N.G5, 0.14, 0.13); tone(t + 0.07, N.D6, 0.26, 0.11); }]
 };
+const REC_GAP = { correct: 120, incorrect: 120, flip: 90, timesup: 800 }; /* recorded effects: minimum gap in ms */
 const lastAt = {};
-function play(name, opt, at) {
+function play(name, opt) {
+  if (REC_GAP[name]) { playRec(name); return; }
   const fx = FX[name];
   if (!fx || !live()) return;
   const t0 = performance.now();
@@ -169,103 +177,115 @@ function play(name, opt, at) {
   if (voices >= MAX_VOICES && name === 'tap') return;
   if (voices >= MAX_VOICES * 2) return;
   lastAt[name] = t0;
-  const when = at != null ? Math.max(ctx.currentTime + 0.004, at) : ctx.currentTime + 0.004 + Math.min(Math.max(+(opt && opt.delay) || 0, 0), 2);
+  const when = ctx.currentTime + 0.004 + Math.min(Math.max(+(opt && opt.delay) || 0, 0), 2);
   try { fx[1](when, opt); } catch (e) { /* this browser lacks a node type: stay silent */ }
 }
 
-/* ---------------- countdown: a soft tick for each of the last 5 seconds ---------------- */
-const TICKS = 5;
-let cd = null;
-function countdownStop() { if (cd) { clearInterval(cd.timer); cd = null; } }
-function countdown(secsLeft, front) {
-  countdownStop();
-  const me = cd = { left: secsLeft, front: !!front, n: TICKS, timer: 0 };
-  me.timer = setInterval(() => {
-    if (cd !== me) return;
-    const rem = me.left();
-    if (!(rem > 0)) { countdownStop(); return; }
-    while (me.n >= 1 && rem < me.n - 0.25) me.n--;           /* joined late (or the page was away): skip ticks already past */
-    if (me.n >= 1 && rem - me.n < 0.12) {                       /* the next whole second is about to arrive: place its tick exactly */
-      if (!(me.front && document.hidden) && live()) play('tick', { last: me.n === 1 }, ctx.currentTime + Math.max(0, rem - me.n));
-      me.n--;
-    }
-  }, 50);
+/* ---------------- playing the recordings ---------------- */
+const files = {};             /* downloaded recordings */
+const spot = {};              /* where each piece of background music left off */
+let want = null, now = null;  /* the music or countdown that should be playing, and the one that is */
+const audible = () => !!ctx && ctx.state === 'running' && level() > 0;
+
+/* Download a recording once. Gives null if it can't be played, for example when the file isn't there. */
+function get(name) {
+  if (!Decoder) return Promise.resolve(null);
+  if (!files[name]) {
+    files[name] = fetch('/audio/' + SOUNDS[name][0]).then(r => {
+      /* some hosts answer a missing file with a web page */
+      if (!r.ok || !/^audio\//.test(r.headers.get('Content-Type') || '')) { if (r.body) r.body.cancel(); throw new Error('missing'); }
+      return r.arrayBuffer();
+    }).then(a => new Decoder(1, 1, 44100).decodeAudioData(a)).catch(e => {
+      if (e instanceof TypeError) delete files[name]; /* no connection: try again next time */
+      return null;
+    });
+  }
+  return files[name];
+}
+/* Play a recorded effect once. Skipped if it can't start within a second and a half. */
+function playRec(name) {
+  if (!live()) return;
+  const asked = performance.now();
+  if (asked - (lastAt[name] || 0) < REC_GAP[name]) return;
+  lastAt[name] = asked;
+  get(name).then(buf => {
+    if (!buf || !live() || performance.now() - asked > 1500) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; g.gain.value = SOUNDS[name][1];
+    src.connect(g); g.connect(recOut);
+    src.onended = () => g.disconnect();
+    src.start();
+  });
 }
 
-/* ---------------- music (Live game host only) ---------------- */
-/* Two slow, quiet loops, generated like the effects: 'lobby' while players join and 'theme' between questions.
-   Each is four chords, one bar each: a soft pad, a plucked arpeggio an octave up, and a low bass note on beats 1 and 3.
-   Notes are scheduled a quarter second ahead, so the music keeps time even when the page is busy. */
-const SONGS = {
-  lobby: { bpm: 100, level: 0.5, arp: [0, 2, 1, 3, 2, 1, 3, 2],
-    bars: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]], bass: [36, 33, 29, 31] },
-  theme: { bpm: 84, level: 0.42, arp: [0, 1, 2, 3, 1, 2, 3, 1],
-    bars: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], bass: [29, 28, 26, 24] }
-};
-const mf = m => 440 * Math.pow(2, (m - 69) / 12);
-let want = null, now = null;  /* the music that should be playing, and the music that is */
-const audible = () => !!ctx && ctx.state === 'running' && level() > 0;
-function songStep(me, i, t, e) {   /* e: one eighth note, in seconds */
-  const S = me.S, bar = Math.floor(i / 8) % S.bars.length, k = i % 8, ch = S.bars[bar], o = { bus: me.bus, music: true };
-  if (k === 0) ch.forEach(m => tone(t, mf(m), e * 7.5, 0.02, Object.assign({ a: 0.35, h: 0.05, lp: 1400, wet: 0.9 }, o)));
-  if (k === 0 || k === 4) tone(t, mf(S.bass[bar]), e * 3.2, 0.085, Object.assign({ a: 0.012, h: 0.04, lp: 420, wet: 0.15 }, o));
-  tone(t, mf(ch[S.arp[k]] + 12), e * 1.6, 0.028, Object.assign({ a: 0.006, h: 0.1, lp: 2300, wet: 0.7 }, o));
-}
-function songTick(me) {
-  if (!ctx || ctx.state !== 'running') return;
-  const e = 30 / me.S.bpm, at = i => me.t0 + i * e;
-  /* hidden, or the timer was held up: skip the notes that are past rather than play them all at once */
-  if (document.hidden || at(me.i) < ctx.currentTime - 0.05) { me.i = Math.max(me.i, Math.ceil((ctx.currentTime - me.t0) / e)); if (document.hidden) return; }
-  while (at(me.i) < ctx.currentTime + 0.25) { try { songStep(me, me.i, at(me.i), e); } catch (x) { /* stay silent */ } me.i++; }
-}
+/* ---------------- music and countdowns ---------------- */
+/* Make what is playing match what should be. Safe to call at any time. */
 function sync() {
   if (now && now.w !== want) { stopMusic(now); now = null; }
-  const w = want;
-  if (!w || now || !audible()) return;
-  const S = SONGS[w.name], at = ctx.currentTime + 0.05 + Math.max(0, (w.from - performance.now()) / 1000);
-  const bus = ctx.createGain();
-  bus.gain.setValueAtTime(0, at);
-  bus.gain.linearRampToValueAtTime(S.level, at + 1.5);
-  bus.connect(out);
-  const me = { w, S, bus, t0: at, i: 0, timer: 0 };
-  me.timer = setInterval(() => songTick(me), 50);
-  now = me;
+  const w = want, idle = () => w !== want || now || !audible() || (w.front && document.hidden);
+  if (!w || idle()) return;
+  get(w.name).then(buf => {
+    if (idle()) return;
+    if (buf) now = playMusic(w, buf);
+    else if (w.or) { want = w.or; sync(); }
+  });
+}
+function playMusic(w, buf) {
+  const t = ctx.currentTime + 0.02, src = ctx.createBufferSource(), fadeIn = ctx.createGain(), fadeOut = ctx.createGain(), loud = SOUNDS[w.name][1];
+  src.buffer = buf;
+  src.connect(fadeIn); fadeIn.connect(fadeOut); fadeOut.connect(recOut);
+  if (w.left) { /* a countdown: placed so it reaches its end as the clock does */
+    const pos = LEN[w.name] - w.left();
+    if (pos >= buf.duration) return { w };
+    fadeIn.gain.value = loud;
+    src.start(pos < 0 ? t - pos : t, Math.max(0, pos));
+    return { w, src, fadeOut };
+  }
+  /* background music: loops, and carries on from where it left off last time */
+  const at = t + Math.max(0, (w.from - performance.now()) / 1000), from = (spot[w.name] || 0) % buf.duration;
+  fadeIn.gain.setValueAtTime(0, at);
+  fadeIn.gain.linearRampToValueAtTime(loud, at + 1.5);
+  src.loop = true;
+  src.start(at, from);
+  return { w, src, fadeOut, zero: at - from, len: buf.duration };
 }
 function stopMusic(n) {
-  clearInterval(n.timer);
-  const t = ctx.currentTime, g = n.bus.gain;
-  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.4);
-  setTimeout(() => { try { n.bus.disconnect(); } catch (e) { /* already gone */ } }, 900);
+  if (!n.src) return;
+  const t = ctx.currentTime;
+  if (n.len) spot[n.w.name] = Math.max(0, t - n.zero) % n.len;
+  if (n.w.name === 'lobby') delete files.lobby; /* minutes of music: don't keep it in memory through the game */
+  n.fadeOut.gain.setValueAtTime(1, t);
+  n.fadeOut.gain.linearRampToValueAtTime(0, t + 0.3);
+  n.src.stop(t + 0.32);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) { if (now && now.w.front) { stopMusic(now); now = null; } return; }
   if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && level()) ctx.resume().catch(() => { /* the next press tries again */ });
   sync();
 });
 
 /* ---------------- what pages can ask for ---------------- */
 window.SiteSound = {
-  /* Kept for older pages: everything is generated, so there is nothing to download ahead of time. */
-  ready() {},
-  /* Play an effect once. Options: { delay: seconds } to follow another sound; correct takes { streak: n }. */
+  /* This screen uses these recordings: get them ready. A number stands for the countdown for that many seconds. */
+  ready(...names) { if (level()) names.forEach(n => { if (n) get(typeof n === 'number' ? countFor(n) : n); }); },
+  /* Play an effect once. Option for the generated ones: { delay: seconds }, to follow another sound. */
   fx(name, opt) { play(name, opt); },
-  /* Tick for each of the last 5 seconds of a question's clock. `secsLeft` is a function that gives the seconds left.
-     With `front`, ticks are heard only while the page is in view. (The first argument, the question's length in
-     seconds, is accepted for older callers.) */
-  countdown(secs, secsLeft, front) {
-    if (typeof secsLeft !== 'function') return;
-    want = null; if (ctx) sync(); /* the question gets quiet thinking time: any music fades out */
-    countdown(secsLeft, front);
-  },
   /* Loop background music ('lobby' or 'theme'), starting after `wait` seconds. Does nothing if it is already on. */
   music(name, wait) {
-    countdownStop();
-    if (!SONGS[name] || (want && want.name === name)) return;
+    if (want && want.name === name && !want.left) return;
     want = { name, from: performance.now() + (wait || 0) * 1000 };
     sync();
   },
+  /* Play a question's countdown. `secsLeft` is a function that gives the seconds left on the clock.
+     With `front`, it is heard only while the page is in view. */
+  countdown(secs, secsLeft, front) {
+    const w = name => ({ name, left: secsLeft, front: !!front });
+    want = w(countFor(secs));
+    if (secs > 30) want.or = w('count30'); /* no 60-second file: the 30-second one, for the last 30 seconds */
+    sync();
+  },
   /* Stop the music and any countdown. */
-  quiet() { countdownStop(); want = null; if (ctx) sync(); }
+  quiet() { want = null; sync(); }
 };
 
 /* every button and link taps softly, unless it (or a parent) says otherwise: data-snd="off", or the name of another effect */
@@ -311,7 +331,7 @@ if (box && box.querySelector('.snd-btn') && box.querySelector('.snd-sl')) { /* a
   const apply = () => {
     paint();
     unlock();
-    if (out) out.gain.setTargetAtTime(level(), ctx.currentTime, 0.015);
+    [out, recOut].forEach(g => { if (g) g.gain.setTargetAtTime(level(), ctx.currentTime, 0.015); });
     if (!level()) { /* muted: the music fades with the gain; nothing new starts */ } else sync();
   };
   const setV = v => {
@@ -320,7 +340,7 @@ if (box && box.querySelector('.snd-btn') && box.querySelector('.snd-sl')) { /* a
     else { pref.m = false; pref.v = v; }
     apply();
   };
-  const preview = () => { clearTimeout(previewT); previewT = setTimeout(() => { if (level()) play('preview'); }, 60); };
+  const preview = () => { clearTimeout(previewT); previewT = setTimeout(() => { if (level() && !(now && now.src)) play('preview'); }, 60) /* music that is playing is its own preview */; };
   const toggleMute = () => {
     pref.m = !pref.m;
     if (!pref.m && pref.v < 1) pref.v = 70;
