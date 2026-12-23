@@ -1,0 +1,24 @@
+{
+  "name": "1102prep-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "1102 Prep iOS app: a Capacitor wrapper around the 1102prep.com site in the repository root.",
+  "type": "module",
+  "scripts": {
+    "sync-web": "node scripts/sync-web.mjs",
+    "sync": "node scripts/sync-web.mjs && cap sync ios",
+    "open:ios": "cap open ios",
+    "test:web": "node scripts/sync-web.mjs && node test/run-tests.mjs"
+  },
+  "dependencies": {
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/network": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.9.3"
+  }
+}
