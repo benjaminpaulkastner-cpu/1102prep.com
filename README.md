@@ -22,31 +22,27 @@ The soundtrack is recorded. Each file is downloaded only when a screen needs it.
 | --- | --- | --- |
 | `lobby.mp3` | Live game: waiting for players | Host |
 | `countdown-20.mp3`, `countdown-30.mp3`, `countdown-60.mp3` | Live game: while a question's clock runs | Host |
-| `times-up.mp3` | Live game: when a timed question closes | Host |
 | `in-game-lobby.mp3` | Live game: answers, leaderboard, results, and questions with no timer | Host |
+| `in-game-lobby.mp3`, softer | Practice, rapid review, flashcards, and the results screens | The person studying |
 | `correct.mp3`, `incorrect.mp3` | Live game: when the answer is revealed | Each player, for their own answer |
 | `countdown-30.mp3`, `countdown-60.mp3` | Practice and rapid review: while the question timer runs | The person practicing |
 | `correct.mp3`, `incorrect.mp3` | Practice and rapid review: after each answer | The person practicing |
 | `flip.mp3` | Flashcards: each time a card is flipped | The person studying |
+| `flip.mp3`, slower (next) or faster (back) | The whoosh to another question or card: practice, rapid review, exam, flashcards, Live game | Everyone |
 
-A 45-second question uses the last 45 seconds of the 60-second countdown.
+A 45-second question uses the last 45 seconds of the 60-second countdown. The note button beside the volume turns the
+study music off and on; the choice is saved with the volume. It starts off when the browser is set to save data.
+The exam has no music.
 
-A few short effects are generated in the browser, for moments that have no recording:
-
-| Sound | When it plays |
-| --- | --- |
-| tap | any button or link |
-| select | an answer is picked (exam, Live game players) |
-| streak | 3, 5, 10, 15 ... right in a row (practice and rapid review) |
-| warn | 10 minutes and 1 minute left on the exam clock |
-| done, results | an exam, session or Live game is finished (results: a strong finish) |
-| preview | the volume slider is let go |
+Everything else is generated in the browser: time's up, streaks, starting and finishing, flags, pausing, menus and
+buttons, and the Live game's join, answer-in, reveal, leaderboard and podium sounds. They are in the `FX` table in
+`sound.js`, and `ACTS` below it says which button makes which sound. The music is in C minor, so keep to its notes.
 
 The exam plays the same sound for every answer, so no sound tells you whether you were right before the exam is scored.
 
 **Changing a sound.** Replace its file and keep the name; use MP3. A countdown starts with its question, so time runs out
 20, 30 or 60 seconds into the file. A file that isn't there is skipped, and without `countdown-60.mp3` the longer
-questions play the 30-second countdown for their last 30 seconds. The generated effects are the `FX` table in `sound.js`.
+questions play the 30-second countdown for their last 30 seconds.
 
 ## Live game
 

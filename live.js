@@ -253,9 +253,10 @@ function toast(msg, ms) {
 }
 
 /* ---------------- sound ---------------- */
-/* The host's screen plays the soundtrack: the lobby music, each question's countdown, the time's-up sound and the music
-   between questions. Each player's own device plays only that player's own sounds (the pick, then correct or incorrect,
-   and the final result). /sound.js does the playing; without it the game runs in silence. */
+/* The host's screen plays the soundtrack (the lobby music, each question's countdown, the music between questions) and
+   the game's effects: a player joining, each new question and answer, time's up, the reveal, the leaderboard and the
+   podium. Each player's own device plays only that player's own sounds. /sound.js does the playing; without it the game
+   runs in silence. */
 const snd = (what, ...args) => { try { window.SiteSound[what](...args); } catch (e) { /* no sound */ } };
 let SK = ''; /* host: what the sound is following: 'lobby', 'theme' (between questions), or a question's clock */
 function hostSound() {
@@ -265,9 +266,9 @@ function hostSound() {
   if (k === SK) return;
   const over = k === 'theme' && SK === clock; /* this question's clock was running and has just run out or been stopped */
   SK = k;
-  if (k === 'lobby') { snd('music', 'lobby'); snd('ready', 'timesup', 'theme', hostSettings().seconds); }
+  if (k === 'lobby') { snd('music', 'lobby'); snd('ready', 'flip', 'theme', hostSettings().seconds); }
   else if (k === clock) snd('countdown', c.seconds, () => (c.endsAt - sNow()) / 1000);
-  else { if (over) snd('fx', 'timesup'); snd('music', 'theme', over ? 3 : 0); }
+  else { if (over) { snd('fx', 'timesup'); H.bellAt = Date.now(); } snd('music', 'theme', over ? 1.5 : 0); }
 }
 
 /* ---------------- question bank (host only) ---------------- */
@@ -329,8 +330,8 @@ let SUB = null;     /* live stream */
 let G = null;       /* host: the whole game; player: games/{CODE}/pub */
 let VK = '';        /* key of the screen now showing */
 let tickT = 0, beatT = 0;
-const H = { closing: false, busy: false, allAt: 0, ending: false, chips: new Set(), chipsHtml: '' };
-const P = { ans: {}, sent: {}, checked: {}, picking: false, said: '', due: '', streak: 0 };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
+const H = { closing: false, busy: false, allAt: 0, ending: false, chips: new Set(), chipsHtml: '', answered: 0, bellAt: 0 };
+const P = { ans: {}, sent: {}, checked: {}, picking: false, said: '', due: '', streak: 0, heard: '', rank: 0 };   /* player, per question key: my answer (0-3 or 'late'), and whether the database has confirmed it */
 const PK = { mode: '', code: '', name: '', sel: '', note: '', pub: null, sub: null, busy: false }; /* picture picker: 'join' before joining, 'change' in the lobby */
 let PREFILL = null; /* code and name to put back in the join form */
 const HS = { topics: null, count: 10, seconds: 30 }; /* host setup choices */
@@ -345,7 +346,7 @@ function stopAll() {
   G = null; VK = ''; ROLE = ''; CODE = '';
   H.closing = H.busy = H.ending = false; H.allAt = 0;
   P.ans = {}; P.sent = {}; P.checked = {}; P.due = ''; P.streak = 0;
-  SK = ''; snd('quiet');
+  SK = ''; P.heard = ''; P.rank = 0; H.bellAt = 0; snd('quiet');
   document.body.classList.remove('hosting');
 }
 function leave() { SS.del('live-session'); stopAll(); }
@@ -797,6 +798,7 @@ function hLobby() {
   }
   const ps = hostPlayers(), list = $('#plist'), had = document.activeElement && list.contains(document.activeElement) ? document.activeElement.dataset.u : '';
   const html = ps.length ? ps.map(p => `<span class="pchip ${p.away ? 'away' : ''} ${H.chips.has(p.uid) ? '' : 'new'}">${avHtml(p.av, 'sm')}<span class="pn">${esc(p.name)}</span>${p.away ? '<small>away</small>' : ''}<button class="x" data-act="kick" data-u="${esc(p.uid)}" aria-label="Remove ${esc(p.name)}">${XICON}</button></span>`).join('') : '<p class="note">Waiting for players to join…</p>';
+  if (H.chipsHtml && ps.some(p => !H.chips.has(p.uid))) snd('fx', 'join');
   if (html !== H.chipsHtml) {
     list.innerHTML = H.chipsHtml = html;
     if (had) { const b = list.querySelector(`[data-u="${CSS.escape(had)}"]`); if (b) b.focus(); }
@@ -809,7 +811,8 @@ function hLobby() {
 function hQuestion() {
   const p = G.pub, c = p.current || {}, key = 'h-q-' + p.qKey;
   if (VK !== key) {
-    H.allAt = 0;
+    H.allAt = 0; H.answered = 0;
+    snd('fx', p.qIndex ? 'next' : 'start');
     render(key, `
     <div class="status"><span class="pill">Question ${p.qIndex + 1} of ${p.total}</span>${c.topic ? `<span class="pill">${esc(c.topic)}</span>` : ''}<span class="score"><span class="pill" id="acount"></span></span></div>
     <h1 class="sr">Question ${p.qIndex + 1}</h1>
@@ -826,6 +829,8 @@ function hostTick() {
   const n = ps.filter(x => ans[x.uid]).length, waiting = ps.filter(x => !ans[x.uid] && !x.away).length;
   drawRing(c);
   hostSound();
+  if (n > H.answered) snd('fx', 'lock');
+  H.answered = n;
   const a = $('#acount'); if (a) a.textContent = `${n} of ${ps.length} answered`;
   if (H.closing || H.busy) return;
   if (c.endsAt && sNow() > c.endsAt + GRACE) return closeQuestion();
@@ -912,6 +917,7 @@ function hReveal() {
   <ol class="tiles static" aria-label="Answer choices with how many picked each">${(c.options || []).map((o, i) => `<li class="tile t${i} ${i === r.correct ? 'right' : 'out'}">${shape(i, i === r.correct ? '' : 'c' + i)}<span class="tx"><span class="sr">${i === r.correct ? 'Correct answer. ' : ''}${SHN[i]}: </span>${esc(o)}</span><span class="cnt"><span class="sr">picked by </span>${counts[i]}</span></li>`).join('')}</ol>
   ${r.explanation || srcList(r.src).length ? `<div class="fb"><div class="why r"><b>Why</b>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ''}${srcHtml(r.src)}</div></div>` : ''}
   <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="show-board" data-primary>Leaderboard <kbd class="hk" aria-hidden="true">N</kbd></button></div>`);
+  snd('fx', 'reveal', { delay: Math.max(0, 0.9 - Math.abs(Date.now() - H.bellAt) / 1000) }); /* lets the time's-up bells finish */
   say(`The answer is ${c.options[r.correct]}. ${plural(right, 'player')} got it right.`);
 }
 function hBoard() {
@@ -924,6 +930,7 @@ function hBoard() {
   ${r.length ? lbList(r.slice(0, 5), '', true) : '<p class="lede">No players.</p>'}
   ${r.length > 5 ? `<p class="note">${plural(r.length - 5, 'more player')} not shown.</p>` : ''}
   <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="${last ? 'final' : 'next'}" data-primary>${last ? 'Final results' : 'Next question'} <kbd class="hk" aria-hidden="true">N</kbd></button></div>`);
+  snd('fx', 'board');
   if (r[0]) say(`${r[0].name} leads with ${plural(r[0].score, 'point')}.`);
 }
 function hFinal() {
@@ -936,7 +943,7 @@ function hFinal() {
   ${r.length ? podium(r) : '<p class="lede">No players.</p>'}
   ${r.length > 3 ? `<h2>Everyone</h2>${lbList(r)}` : ''}
   <div class="acts sticky"><button class="btn ghost" data-act="end-game">End game</button><button class="btn" data-act="again" data-primary>Play again with the same players</button></div>`);
-  if (r[0]) { say(`Final results. ${r[0].name} wins with ${plural(r[0].score, 'point')}.`); burst($('.podium .p1 .blk')); }
+  if (r[0]) { say(`Final results. ${r[0].name} wins with ${plural(r[0].score, 'point')}.`); snd('fx', 'podium'); setTimeout(() => burst($('.podium .p1 .blk')), 1080); }
 }
 async function setStatus(s) {
   if (H.busy) return;
@@ -1006,7 +1013,7 @@ function enterPlayer(code, name) {
   stopAll();
   ROLE = 'player'; CODE = code;
   saveSession(); LS.set('live-last-player', { code, name, at: Date.now() });
-  snd('ready', 'correct', 'incorrect');
+  snd('ready', 'correct', 'incorrect', 'flip');
   render('p-connect', `<div class="center"><h1>Joining ${fmtCode(code)}…</h1></div>`);
   SUB = listen(`games/${code}/pub`, onPub, () => gameGone());
   beat(); beatT = setInterval(beat, BEAT);
@@ -1050,11 +1057,11 @@ function pLobby() {
   if (P.picking) { PK.pub = G; return pickPaint(); }
   const key = 'p-lobby-' + (G.round || 1), first = VK !== key, me = myRow();
   if (first) {
-    P.ans = {}; P.sent = {}; P.checked = {};
+    P.ans = {}; P.sent = {}; P.checked = {}; P.streak = 0; P.rank = 0;
     render(key, `<div class="center"><div class="meav" id="meav"></div>
     <h1>You’re in, ${esc(me.name)}!</h1><p class="lede">Watch the host’s screen. The first question appears here when the game starts.</p>
     ${AVS.length ? '<div class="acts"><button class="btn ghost" data-act="change-av">Change picture</button></div>' : ''}<p class="note" id="pn"></p></div>`);
-    if (P.said !== key) { P.said = key; say(`You joined game ${spell(CODE)}. Waiting for the host to start.`); }
+    if (P.said !== key) { P.said = key; snd('fx', 'join'); say(`You joined game ${spell(CODE)}. Waiting for the host to start.`); }
   }
   const m = $('#meav');
   if (m && m.dataset.av !== (me.av || '-')) {
@@ -1073,6 +1080,7 @@ function pQuestion() {
     const meBadge = me ? `<span class="mepill">${avHtml(me.av, 'sm')}<span>${esc(me.name)}</span></span>` : '';
     const head = `<div class="status"><span class="pill">Question ${p.qIndex + 1} of ${p.total}</span>${c.topic ? `<span class="pill">${esc(c.topic)}</span>` : ''}${meBadge}</div>`;
     if (state === 'ask') {
+      if (P.heard !== k) { P.heard = k; snd('fx', p.qIndex ? 'next' : 'start'); }
       render(key, `${head}
       <h1 class="sr">Question ${p.qIndex + 1}</h1>
       <div class="qcard"><p id="qtext">${esc(c.text)}</p>${ringHtml(c)}</div>
@@ -1104,7 +1112,7 @@ async function answer(pos) {
   pQuestion();
   try {
     await db('PUT', `games/${CODE}/answers/${k}/${ME.uid}`, { pos, at: SV }, true);
-    P.sent[k] = true;
+    P.sent[k] = true; snd('fx', 'lock');
     if (G && G.qKey === k && G.status === 'question') { VK = ''; pQuestion(); }
   }
   catch (e) {
@@ -1142,7 +1150,7 @@ function pReveal() {
   ${typeof mine === 'number' && mine !== r.correct ? `<div class="why w"><b>Your answer</b><div class="opt">${shape(mine, 'c' + mine)}<span>${esc((c.options || [])[mine])}</span></div></div>` : ''}</div>`);
   say(`${head}. ${ok ? plural(gained, 'point') + '. ' : ''}You are ${ordinal(meR.rank)} of ${rk.length}. The answer is ${(c.options || [])[r.correct]}.`);
   if (ok) burst($('.res'));
-  if (P.due === k) { P.due = ''; P.streak = ok ? P.streak + 1 : 0; snd('fx', ok ? 'correct' : 'incorrect', { streak: P.streak }); } /* once, and not again if this screen is reloaded */
+  if (P.due === k) { P.due = ''; P.streak = ok ? P.streak + 1 : 0; snd('fx', ok ? 'correct' : 'incorrect'); if (P.streak === 3 || (P.streak && P.streak % 5 === 0)) snd('fx', 'streak', { delay: 0.16 }); } /* once, and not again if this screen is reloaded */
 }
 function pBoard() {
   stopTick();
@@ -1156,6 +1164,7 @@ function pBoard() {
   <div class="stand"><span class="pill">You’re ${ordinal(meR.rank)} of ${rk.length}</span></div>
   ${lbList(rows, ME.uid, true)}
   <p class="note">Watch the host’s screen for the next question.</p>`);
+  snd('fx', P.rank && meR.rank < P.rank ? 'board' : 'nav'); P.rank = meR.rank; /* a rising run when you moved up */
   say(`You are ${ordinal(meR.rank)} of ${rk.length}.`);
 }
 function pFinal() {
@@ -1191,11 +1200,12 @@ function trapTab(e) {
   if (e.shiftKey ? (a === first || !box.contains(a)) : (a === last || !box.contains(a))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
 }
 function openModal(html) {
-  lastFocus = document.activeElement;
+  lastFocus = document.activeElement; snd('fx', 'open');
   $('#mbox').innerHTML = html; $('#modal').classList.add('on');
   behind(true); /* the page behind the dialog can't be reached while it is open */
 }
 function closeModal(v) {
+  if (!v) snd('fx', 'close');
   $('#modal').classList.remove('on'); behind(false); $('#mbox').innerHTML = '';
   const d = modalDone; modalDone = null; if (d) d(v);
   if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();

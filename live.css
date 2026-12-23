@@ -450,6 +450,12 @@ header{position:sticky;top:0;z-index:20;background:var(--bg)}
 .snd-btn .x{opacity:0}
 .snd[data-level=low] .w2,.snd[data-level=mute] .w1,.snd[data-level=mute] .w2{opacity:0}
 .snd[data-level=mute] .x{opacity:1}
+/* the study music button (study pages only): a note, crossed out when the music is off */
+.snd-mus .nt,.snd-mus .ns{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.snd-mus .nh{fill:currentColor}
+.snd-mus .ns{opacity:0;transition:opacity .15s}
+.snd-mus[aria-pressed=false] .ns{opacity:1}
+.snd-mus[aria-pressed=false] .nt,.snd-mus[aria-pressed=false] .nh{opacity:.55}
 /* the slider: a filled track and a round thumb; the whole 44 px tall strip takes presses */
 .snd-pop{display:flex;align-items:center}
 .snd-mute,.snd-val{display:none}
@@ -471,7 +477,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg)}
   .snd.open .snd-pop{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .2s var(--ease-out,ease-out),visibility 0s}
   .snd-mute{display:grid}
   .snd-val{display:block;min-width:3.4em;text-align:right;font:700 15px/1 var(--font-display,system-ui),sans-serif;font-variant-numeric:tabular-nums}
-  .snd.open .snd-btn:not(.snd-mute){background:var(--surface-2,rgba(127,127,127,.15))}
+  .snd.open > .snd-btn{background:var(--surface-2,rgba(127,127,127,.15))}
 }
 @media (max-width:360px){.snd{--w:112px}}
 @media (prefers-reduced-motion:reduce){.snd-btn,.snd-btn *,.snd-fill,.snd-th,.snd-th::after,.snd-pop,.snd.open .snd-pop{transition:none!important}}

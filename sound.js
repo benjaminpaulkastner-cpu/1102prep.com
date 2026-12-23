@@ -8,15 +8,12 @@
    tag), and a countdown can start partway through, so it lines up with the question's clock.
 
    Effects (SiteSound.fx(name)):
-     recorded:  correct, incorrect, flip, timesup
-     generated, for moments that have no recording:
-     tap        any button or link (pages turn it off for controls that have their own sound: data-snd="off")
-     select     an answer is picked (the exam uses only this, so a sound never gives an answer away)
-     streak     a streak milestone (3, 5, 10, 15 ...)
-     warn       a one-off timer warning (the exam's 10-minute and 1-minute marks)
-     done       an exam or session is finished
-     results    a strong result: a passing exam, a cleared review pile, a top-three Live game finish
-     preview    the volume slider was let go, so you hear the new level */
+     recorded:  correct, incorrect, flip; next and back play the flip recording slower or faster, as the whoosh
+                between questions and cards
+     generated: everything in the FX table below. They use notes that fit the music (C minor), and the streak uses
+                notes that fit correct.mp3.
+   Buttons and links make a sound by themselves: see ACTS below. The exam plays the same sound for every answer, so a
+   sound never tells anyone they were right before the exam is scored. */
 (() => {
 'use strict';
 
@@ -26,28 +23,30 @@
 const SOUNDS = {
   correct: ['correct.mp3', 0.9],
   incorrect: ['incorrect.mp3', 0.9],
-  timesup: ['times-up.mp3', 0.9],
   flip: ['flip.mp3', 0.8],
   count20: ['countdown-20.mp3', 0.75],
   count30: ['countdown-30.mp3', 0.75],
   count60: ['countdown-60.mp3', 0.75],
   lobby: ['lobby.mp3', 0.7],
-  theme: ['in-game-lobby.mp3', 0.6]
+  theme: ['in-game-lobby.mp3', 0.6],
+  study: ['in-game-lobby.mp3', 0.34] /* the same track, soft enough to read over: practice, flashcards and results */
 };
 const LEN = { count20: 20, count30: 30, count60: 60 }; /* seconds into each countdown when time runs out */
 const countFor = secs => (secs <= 20 ? 'count20' : secs <= 30 ? 'count30' : 'count60'); /* 45 seconds uses the last 45 of the 60-second countdown */
 
 /* ---------------- settings ---------------- */
-const KEY = 'site-sound'; /* saved in this browser for the whole site: { v: volume 1-100, m: muted } */
-const pref = { v: 70, m: false };
+const KEY = 'site-sound'; /* saved in this browser for the whole site: { v: volume 1-100, m: muted, bg: background music while studying } */
+const pref = { v: 70, m: false, bg: null }; /* bg stays null until the visitor chooses: then it is on, unless the browser is set to save data */
+const bgOn = () => (pref.bg === null ? !(navigator.connection && navigator.connection.saveData) : pref.bg);
 function read() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
     if (Number.isFinite(s.v) && s.v >= 1 && s.v <= 100) pref.v = Math.round(s.v);
     pref.m = s.m === true;
+    pref.bg = typeof s.bg === 'boolean' ? s.bg : null;
   } catch (e) { /* storage blocked, or nothing saved: keep the defaults */ }
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch (e) { /* storage blocked: the setting lasts until the page closes */ } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(pref.bg === null ? { v: pref.v, m: pref.m } : pref)); } catch (e) { /* storage blocked: the setting lasts until the page closes */ } }
 const level = () => (pref.m ? 0 : Math.pow(pref.v / 100, 2)); /* squared, so loudness follows the slider evenly */
 read();
 
@@ -107,7 +106,7 @@ const live = () => !!ctx && level() > 0 && !document.hidden && (ctx.state === 'r
 
 /* ---------------- the voices ---------------- */
 const st = n => Math.pow(2, n / 12);
-const N = { C4: 261.63, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98 };
+const N = { C3: 130.81, G3: 196, C4: 261.63, EB4: 311.13, F4: 349.23, G4: 392, BB4: 466.16, C5: 523.25, EB5: 622.25, F5: 698.46, G5: 783.99, A5: 880, BB5: 932.33, C6: 1046.5, CS6: 1108.73, EB6: 1244.51, E6: 1318.51, G6: 1567.98, A6: 1760 };
 function done(nodes, end) {
   voices++;
   const last = nodes[0];
@@ -153,23 +152,66 @@ const arp = (t, notes, gap, dur, gain, o) => notes.forEach((f, i) => tone(t + i 
 const FX = {
   tap: [45, t => tone(t, 820, 0.035, 0.07, { h: 0, lp: 2400, bend: 0.82, a: 0.002, wet: 0 })],
   select: [60, t => tone(t, N.G5, 0.11, 0.13, { h: 0.1, lp: 3000, wet: 0.5 })],
+  toggle: [45, t => tone(t, N.C6, 0.05, 0.075, { h: 0, lp: 2800, a: 0.002, wet: 0.2 })],
+  nav: [90, t => { air(t, 0.16, 0.06, 700, 2200, 0.8); tone(t + 0.02, N.G5, 0.08, 0.06, { h: 0.05, lp: 2600, wet: 0.5 }); }],
+  navback: [90, t => { air(t, 0.16, 0.06, 2000, 650, 0.8); tone(t + 0.02, N.C5, 0.09, 0.07, { h: 0.05, lp: 2200, wet: 0.5 }); }],
+  open: [120, t => { tone(t, N.G5, 0.07, 0.07, { h: 0.06, wet: 0.6 }); tone(t + 0.055, N.C6, 0.12, 0.07, { h: 0.06, wet: 0.6 }); }],
+  close: [120, t => { tone(t, N.C6, 0.07, 0.06, { h: 0.06, wet: 0.6 }); tone(t + 0.055, N.G5, 0.12, 0.06, { h: 0.06, wet: 0.6 }); }],
+  start: [600, t => { air(t, 0.38, 0.1, 450, 3400, 0.8); arp(t + 0.05, [N.C5, N.EB5, N.G5, N.C6], 0.07, 0.3, 0.085, { h: 0.12 }); }],
+  got: [90, t => { tone(t, N.G5, 0.07, 0.08, { h: 0.08 }); tone(t + 0.06, N.C6, 0.16, 0.08, { h: 0.08 }); }],
+  learn: [90, t => { tone(t, N.EB5, 0.08, 0.08, { h: 0.06, lp: 2000 }); tone(t + 0.07, N.C5, 0.16, 0.08, { h: 0.06, lp: 1800 }); }],
+  flagon: [90, t => { tone(t, N.BB5, 0.05, 0.08, { h: 0.1, a: 0.002 }); tone(t + 0.05, N.EB6, 0.12, 0.07, { h: 0.1, a: 0.002 }); }],
+  flagoff: [90, t => { tone(t, N.EB6, 0.05, 0.06, { h: 0.1, a: 0.002 }); tone(t + 0.05, N.BB5, 0.1, 0.06, { h: 0.1, a: 0.002 }); }],
+  pause: [150, t => { tone(t, N.G5, 0.12, 0.09); tone(t + 0.1, N.C5, 0.26, 0.09); }],
+  resume: [150, t => { tone(t, N.C5, 0.12, 0.09); tone(t + 0.1, N.G5, 0.26, 0.09); }],
   streak: [400, t => {
-    arp(t, [N.G5, N.B5, N.D6, N.G6], 0.065, 0.32, 0.085, { h: 0.12 });
+    arp(t, [N.A5, N.CS6, N.E6, N.A6], 0.065, 0.32, 0.085, { h: 0.12 });
     air(t + 0.05, 0.42, 0.018, 5000, 9000, 1.2);
   }],
-  warn: [1500, t => { tone(t, N.A5, 0.22, 0.11); tone(t + 0.2, N.A5, 0.34, 0.1); }],
-  done: [800, t => arp(t, [N.C5, N.E5, N.G5, N.C6], 0.09, 0.9, 0.09, { h: 0.14 })],
+  warn: [1500, t => { tone(t, N.G5, 0.22, 0.11); tone(t + 0.2, N.G5, 0.34, 0.1); }],
+  /* time's up: three rounded bells stepping down to a low, settled C, with a soft downward whoosh under them */
+  timesup: [800, t => {
+    air(t, 0.45, 0.07, 2600, 380, 0.8);
+    tone(t, N.G5, 0.26, 0.17, { h: 0.2, a: 0.003 });
+    tone(t + 0.15, N.EB5, 0.3, 0.17, { h: 0.2, a: 0.003 });
+    tone(t + 0.3, N.C5, 0.95, 0.18, { h: 0.16, a: 0.003 });
+    tone(t + 0.3, N.G4, 0.95, 0.09, { h: 0.1, a: 0.004 });
+    tone(t + 0.3, N.C3, 0.7, 0.13, { h: 0.35, lp: 900, a: 0.006, wet: 0.3 });
+  }],
+  roll: [500, t => { for (let i = 0; i < 9; i++) tone(t + 0.6 * Math.pow(i / 9, 0.8), N.C5 * st([0, 3, 7, 10, 12, 15, 19, 22, 24][i]), 0.05, 0.04 + i * 0.003, { h: 0, lp: 3400, a: 0.002, wet: 0.3 }); }],
+  done: [800, t => arp(t, [N.C5, N.EB5, N.G5, N.C6], 0.09, 0.9, 0.09, { h: 0.14 })],
   results: [1500, t => {
-    arp(t, [N.C5, N.E5, N.G5, N.C6, N.E6], 0.08, 0.5, 0.075, { h: 0.12 });
-    [N.C5, N.E5, N.G5].forEach(f => tone(t + 0.42, f, 1.3, 0.05, { a: 0.08, h: 0.08 }));
+    arp(t, [N.EB5, N.G5, N.BB5, N.EB6, N.G6], 0.08, 0.5, 0.075, { h: 0.12 });
+    [N.EB5, N.G5, N.BB5].forEach(f => tone(t + 0.42, f, 1.3, 0.05, { a: 0.08, h: 0.08 }));
     air(t + 0.3, 0.6, 0.014, 5000, 9000, 1.2);
   }],
-  preview: [120, t => { tone(t, N.G5, 0.14, 0.13); tone(t + 0.07, N.D6, 0.26, 0.11); }]
+  /* Live game */
+  join: [150, t => { tone(t, N.G5, 0.1, 0.1); tone(t + 0.07, N.EB6, 0.2, 0.09); }],
+  lock: [70, t => { tone(t, N.C5, 0.05, 0.1, { h: 0.1, a: 0.002, bend: 1.25, wet: 0.4 }); tone(t + 0.05, N.G5, 0.1, 0.08, { h: 0.08, a: 0.002, wet: 0.4 }); }],
+  reveal: [500, t => { air(t, 0.26, 0.07, 600, 3000, 0.8); arp(t + 0.08, [N.C5, N.G5, N.C6], 0.06, 0.36, 0.1, { h: 0.12 }); }],
+  board: [500, t => { arp(t, [N.C5, N.EB5, N.F5, N.G5, N.BB5], 0.07, 0.16, 0.08, { h: 0.1 }); tone(t + 0.36, N.C6, 0.4, 0.09, { h: 0.12 }); }],
+  podium: [2000, t => {
+    /* a short roll that rises, then the winner's chord */
+    for (let i = 0; i < 9; i++) tone(t + i * 0.075, N.G3, 0.07, 0.06 + i * 0.008, { h: 0.3, lp: 700 + i * 90, a: 0.003, wet: 0.3 });
+    [N.EB5, N.G5, N.BB5].forEach((f, i) => tone(t + 0.72 + i * 0.11, f, 0.22, 0.12, { h: 0.18 }));
+    [N.EB4, N.BB4, N.EB5, N.G5, N.EB6].forEach(f => tone(t + 1.08, f, 1.5, 0.05, { h: 0.16, a: 0.006 }));
+    air(t + 1.05, 0.7, 0.022, 5000, 9000, 1.2);
+  }],
+  preview: [120, t => { tone(t, N.G5, 0.14, 0.13); tone(t + 0.07, N.C6, 0.26, 0.11); }]
 };
-const REC_GAP = { correct: 120, incorrect: 120, flip: 90, timesup: 800 }; /* recorded effects: minimum gap in ms */
+/* What pressing a button sounds like, by its data-act; any other button or link is a soft tap.
+   'off': the page plays the right sound itself, so that a key press or a swipe sounds the same as the button. */
+const ACTS = {};
+[['off', 'start-practice start-rapid retry-missed retry-exam exam-start exam-resume fc-start fc-due fc-again start-game tag fc-grade fc-prev fc-next exam-prev exam-next exam-go exam-flag exam-pause exam-grid exam-submit exam-discard end-session fc-end reset end-game kick modal-no modal-close'],
+  ['toggle', 'set fset topic topics-all topics-none topics-toggle fdeck fdecks-all fdecks-none fdecks-toggle rtag others pick pick-random'],
+  ['nav', 'setup rapid xintro fsetup dash xres drill host-setup create change-av'],
+  ['navback', 'home start pick-back pick-cancel']
+].forEach(([snd, acts]) => acts.split(' ').forEach(a => { ACTS[a] = snd; }));
+/* recorded effects: [which recording, speed, minimum gap in ms]. Slower is deeper and longer. */
+const REC = { correct: ['correct', 1, 120], incorrect: ['incorrect', 1, 120], flip: ['flip', 1, 90], next: ['flip', 0.8, 90], back: ['flip', 1.15, 90] };
 const lastAt = {};
 function play(name, opt) {
-  if (REC_GAP[name]) { playRec(name); return; }
+  if (REC[name]) { playRec(name); return; }
   const fx = FX[name];
   if (!fx || !live()) return;
   const t0 = performance.now();
@@ -203,26 +245,35 @@ function get(name) {
   return files[name];
 }
 /* Play a recorded effect once. Skipped if it can't start within a second and a half. */
+let swish = null; /* the flip or whoosh playing now: a new one takes over from it, so holding a key doesn't stack them */
 function playRec(name) {
   if (!live()) return;
+  const [file, speed, gap] = REC[name];
   const asked = performance.now();
-  if (asked - (lastAt[name] || 0) < REC_GAP[name]) return;
+  if (asked - (lastAt[name] || 0) < gap) return;
   lastAt[name] = asked;
-  get(name).then(buf => {
+  get(file).then(buf => {
     if (!buf || !live() || performance.now() - asked > 1500) return;
     const src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = buf; g.gain.value = SOUNDS[name][1];
+    src.buffer = buf; src.playbackRate.value = speed; g.gain.value = SOUNDS[file][1];
     src.connect(g); g.connect(recOut);
     src.onended = () => g.disconnect();
+    if (file === 'flip') {
+      const t = ctx.currentTime;
+      if (swish) { swish.g.gain.setTargetAtTime(0, t, 0.012); try { swish.src.stop(t + 0.06); } catch (e) { /* already over */ } }
+      swish = { src, g };
+    }
     src.start();
   });
 }
 
 /* ---------------- music and countdowns ---------------- */
 /* Make what is playing match what should be. Safe to call at any time. */
+/* the study music is the visitor's choice: the note button beside the volume */
+const refused = w => w.name === 'study' && !bgOn();
 function sync() {
-  if (now && now.w !== want) { stopMusic(now); now = null; }
-  const w = want, idle = () => w !== want || now || !audible() || (w.front && document.hidden);
+  if (now && (now.w !== want || refused(now.w))) { stopMusic(now); now = null; }
+  const w = want, idle = () => w !== want || now || !audible() || refused(w) || (w.front && document.hidden);
   if (!w || idle()) return;
   get(w.name).then(buf => {
     if (idle()) return;
@@ -270,10 +321,11 @@ window.SiteSound = {
   ready(...names) { if (level()) names.forEach(n => { if (n) get(typeof n === 'number' ? countFor(n) : n); }); },
   /* Play an effect once. Option for the generated ones: { delay: seconds }, to follow another sound. */
   fx(name, opt) { play(name, opt); },
-  /* Loop background music ('lobby' or 'theme'), starting after `wait` seconds. Does nothing if it is already on. */
-  music(name, wait) {
-    if (want && want.name === name && !want.left) return;
-    want = { name, from: performance.now() + (wait || 0) * 1000 };
+  /* Loop background music ('lobby', 'theme' or 'study'), starting after `wait` seconds. Does nothing if it is already
+     on. With `front`, it is heard only while the page is in view. */
+  music(name, wait, front) {
+    if (want && want.name === name && !want.left) { sync(); return; } /* sync: try again if its download failed */
+    want = { name, from: performance.now() + (wait || 0) * 1000, front: !!front };
     sync();
   },
   /* Play a question's countdown. `secsLeft` is a function that gives the seconds left on the clock.
@@ -288,11 +340,11 @@ window.SiteSound = {
   quiet() { want = null; sync(); }
 };
 
-/* every button and link taps softly, unless it (or a parent) says otherwise: data-snd="off", or the name of another effect */
+/* every button and link makes a soft sound: its own data-snd (or a parent's), else the one ACTS gives it, else a tap */
 document.addEventListener('click', e => {
   const el = e.target.closest && e.target.closest('button, a[href], summary, [role="button"], [data-snd]');
   if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
-  const own = el.closest('[data-snd]'), s = own ? own.getAttribute('data-snd') : 'tap';
+  const own = el.closest('[data-snd]'), s = own ? own.getAttribute('data-snd') : ACTS[el.dataset.act] || (el.tagName === 'SUMMARY' ? 'toggle' : 'tap');
   if (s && s !== 'off') play(FX[s] ? s : 'tap');
 });
 
@@ -301,7 +353,7 @@ document.addEventListener('click', e => {
    level you had) and the slider sits beside it. On a phone, the button opens a small panel with both. */
 const box = document.getElementById('snd');
 if (box && box.querySelector('.snd-btn') && box.querySelector('.snd-sl')) { /* a page with an older control just has no volume control */
-  const btn = box.querySelector('.snd-btn'), pop = box.querySelector('.snd-pop'), mute = box.querySelector('.snd-mute');
+  const btn = box.querySelector('.snd-btn'), pop = box.querySelector('.snd-pop'), mute = box.querySelector('.snd-mute'), mus = box.querySelector('.snd-mus');
   const sl = box.querySelector('.snd-sl'), val = box.querySelector('.snd-val');
   const phone = matchMedia('(max-width: 760px)');
   const STEPS = 5;
@@ -316,6 +368,7 @@ if (box && box.querySelector('.snd-btn') && box.querySelector('.snd-sl')) { /* a
     sl.setAttribute('aria-valuenow', String(v));
     sl.setAttribute('aria-valuetext', pref.m ? 'Muted' : v + '%');
     if (val) val.textContent = pref.m ? 'Muted' : v + '%';
+    if (mus) { mus.setAttribute('aria-pressed', String(bgOn())); mus.title = 'Study music: ' + (bgOn() ? 'on' : 'off'); }
     const muteLabel = pref.m ? 'Unmute sound' : 'Mute sound';
     if (mute) { mute.setAttribute('aria-label', muteLabel); mute.title = muteLabel; }
     if (phone.matches) {
@@ -359,6 +412,11 @@ if (box && box.querySelector('.snd-btn') && box.querySelector('.snd-sl')) { /* a
     if (e.detail) btn.blur(); /* after a click, keys go back to the page (for example, Space to flip a flashcard) */
   });
   if (mute) mute.addEventListener('click', toggleMute);
+  if (mus) mus.addEventListener('click', e => {
+    pref.bg = !bgOn();
+    save(); apply(); play('toggle');
+    if (e.detail && !phone.matches) mus.blur(); /* as with the mute button: keys go back to the page */
+  });
 
   /* the slider: press anywhere on it, drag, and let go to hear the new level */
   const fromX = x => { const r = sl.getBoundingClientRect(), pad = 10; return (x - r.left - pad) / Math.max(1, r.width - 2 * pad) * 100; };

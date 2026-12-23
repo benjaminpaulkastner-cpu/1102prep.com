@@ -475,6 +475,12 @@ header{position:sticky;top:0;z-index:20;background:var(--bg)}
 .snd-btn .x{opacity:0}
 .snd[data-level=low] .w2,.snd[data-level=mute] .w1,.snd[data-level=mute] .w2{opacity:0}
 .snd[data-level=mute] .x{opacity:1}
+/* the study music button (study pages only): a note, crossed out when the music is off */
+.snd-mus .nt,.snd-mus .ns{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.snd-mus .nh{fill:currentColor}
+.snd-mus .ns{opacity:0;transition:opacity .15s}
+.snd-mus[aria-pressed=false] .ns{opacity:1}
+.snd-mus[aria-pressed=false] .nt,.snd-mus[aria-pressed=false] .nh{opacity:.55}
 /* the slider: a filled track and a round thumb; the whole 44 px tall strip takes presses */
 .snd-pop{display:flex;align-items:center}
 .snd-mute,.snd-val{display:none}
@@ -496,7 +502,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg)}
   .snd.open .snd-pop{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .2s var(--ease-out,ease-out),visibility 0s}
   .snd-mute{display:grid}
   .snd-val{display:block;min-width:3.4em;text-align:right;font:700 15px/1 var(--font-display,system-ui),sans-serif;font-variant-numeric:tabular-nums}
-  .snd.open .snd-btn:not(.snd-mute){background:var(--surface-2,rgba(127,127,127,.15))}
+  .snd.open > .snd-btn{background:var(--surface-2,rgba(127,127,127,.15))}
 }
 @media (max-width:360px){.snd{--w:112px}}
 @media (prefers-reduced-motion:reduce){.snd-btn,.snd-btn *,.snd-fill,.snd-th,.snd-th::after,.snd-pop,.snd.open .snd-pop{transition:none!important}}
@@ -510,7 +516,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg)}
 <header><div class="wrap bar">
   <button class="brand" data-act="home" aria-label="1102prep.com home"><span class="marks" id="marks"></span><span class="wm">1102prep<span class="tld">.com</span></span></button>
   <nav class="nav"><button data-act="home" id="nav-home">Home</button><button data-act="dash" id="nav-dash">Dashboard</button><a href="/live" aria-label="Live game">Live<span class="xw">&nbsp;game</span></a></nav>
-  <div class="snd" id="snd" role="group" aria-label="Sound" data-snd="off"><button type="button" class="snd-btn" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z"/><path class="w1" d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="m15.8 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg></button><div class="snd-pop" id="snd-pop"><button type="button" class="snd-btn snd-mute" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z"/><path class="w1" d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="m15.8 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg></button><div class="snd-sl" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70" aria-valuetext="70%"><span class="snd-tr"><span class="snd-fill"></span></span><span class="snd-th"></span></div><output class="snd-val">70%</output></div></div>
+  <div class="snd" id="snd" role="group" aria-label="Sound" data-snd="off"><button type="button" class="snd-btn" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z"/><path class="w1" d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="m15.8 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg></button><div class="snd-pop" id="snd-pop"><button type="button" class="snd-btn snd-mute" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z"/><path class="w1" d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="m15.8 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg></button><div class="snd-sl" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70" aria-valuetext="70%"><span class="snd-tr"><span class="snd-fill"></span></span><span class="snd-th"></span></div><output class="snd-val">70%</output><button type="button" class="snd-btn snd-mus" aria-label="Study music" aria-pressed="true" title="Study music: on"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="nt" d="M9 17.5V6l10-2v11.5"/><ellipse class="nh" cx="6.6" cy="17.6" rx="2.6" ry="2.2"/><ellipse class="nh" cx="16.6" cy="15.6" rx="2.6" ry="2.2"/><path class="ns" d="M4 3.5 20.5 21"/></svg></button></div></div>
 </div></header>
 <main class="wrap" id="app">
   <section class="view on boot" id="v-home"><div class="hero"><h1>FAC-C Practice Exam</h1><p class="lede">500 original, scenario-based questions for CON 3990V, written for the Revolutionary FAR Overhaul and the October 1, 2025 thresholds.</p></div></section>
@@ -609,6 +615,8 @@ function countUp(el, from, to, ms, sfx) {
   };
   requestAnimationFrame(step);
 }
+/* the end of a session: a quick run of notes while the numbers count up, then the finish */
+function finishSound(strong) { const roll = !calm(); if (roll) snd('fx', 'roll'); snd('fx', strong ? 'results' : 'done', { delay: roll ? 0.62 : 0 }); }
 const countAll = root => root.querySelectorAll('[data-up]').forEach(el => countUp(el, 0, +el.dataset.up, 700, el.dataset.sfx));
 /* the header's height, for the study screens' sticky status strip and their height on phones */
 const hdr = document.querySelector('header');
@@ -760,7 +768,7 @@ function show(name) {
   $('#nav-home').setAttribute('aria-current', String(name === 'home'));
   $('#nav-dash').setAttribute('aria-current', String(name === 'dash'));
   if (name !== 'exam') examClockStop(); else { exProg = null; exDir = 0; }
-  if (name !== 'play') snd('quiet');
+  if (['sum', 'xres', 'fc', 'fsum'].includes(name)) snd('music', 'study', 0, true); else if (name !== 'play') snd('quiet'); /* a question sets its own */
   render(name);
   const v = $('#v-' + name);
   if (shown) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
@@ -843,7 +851,7 @@ function rRapid() {
 let sess = null, qTimer = null;
 function startSession(mode, ids) {
   sess = { mode, ids, i: 0, score: 0, streak: 0, best: 0, right: 0, done: 0, missed: [], timer: S.set.timer, state: 'ask' };
-  snd('ready', 'correct', 'incorrect');
+  snd('ready', 'correct', 'incorrect', 'flip'); snd('fx', 'start');
   show('play'); renderQ();
 }
 function startPractice() {
@@ -861,7 +869,7 @@ function freshOrd(id) {
   while (prev && o.every((v, i) => v === prev[i])) o = shuffle([0, 1, 2, 3]);
   return (lastOrd[id] = o);
 }
-function stopQTimer() { if (qTimer) { cancelAnimationFrame(qTimer); qTimer = null; } snd('quiet'); }
+function stopQTimer() { if (qTimer) { cancelAnimationFrame(qTimer); qTimer = null; } }
 
 function renderQ() {
   const fk = focusKey();
@@ -900,7 +908,7 @@ function renderQ() {
     qTimer = requestAnimationFrame(tick);
     const t0 = sess.t0;
     snd('countdown', T, () => T - (performance.now() - t0) / 1000, true);
-  }
+  } else snd('music', 'study', 0, true);
   refocus($('#v-play'), fk);
 }
 
@@ -924,9 +932,10 @@ function answer(p) {
   record(id, ok); save();
   sess.state = 'reveal'; sess.pick = opt; sess.pts = pts; sess.ok = ok;
   const mile = ok && milestone(sess.streak);
-  /* the sound: a little higher with each answer in a streak, a flourish at a milestone, a soft low pair for a miss */
+  /* the sound: correct (with a flourish at a streak milestone), incorrect, or time's up; the music returns after a countdown */
+  snd('music', 'study', 1.2, true);
   if (ok) { snd('fx', 'correct', { streak: sess.streak }); if (mile) snd('fx', 'streak', { delay: 0.16 }); }
-  else snd('fx', 'incorrect');
+  else snd('fx', p == null ? 'timesup' : 'incorrect');
   const fromTile = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tiles'));
   revealTiles(q, sess.ord, opt);
   $('#fbwrap').innerHTML = feedback(q, sess.ord, opt, pts, false, mile);
@@ -1007,12 +1016,14 @@ function tagNext(g) {
   if (!sess || sess.state !== 'reveal') return;
   const id = sess.ids[sess.i];
   tagQ(id, g); save();
+  snd('fx', g === 'G' ? 'got' : 'learn');
   if (sess.mode === 'rapid' && g === 'L') {
     const at = Math.min(sess.ids.length, sess.i + 4 + Math.floor(Math.random() * 3));
     sess.ids.splice(at, 0, id);
   }
   sess.i++;
   if (sess.i >= sess.ids.length) return finishSession();
+  snd('fx', 'next');
   renderQ();
   window.scrollTo(0, 0);
 }
@@ -1036,8 +1047,8 @@ function rSum() {
   if (sess.fresh) {
     sess.fresh = false;
     countAll($('#v-sum'));
-    if (sess.done) snd('fx', strong ? 'results' : 'done');
-    if (strong) setTimeout(() => burst($('#sumpts'), 36, 1.3), 120);
+    if (sess.done) finishSound(strong);
+    if (strong) setTimeout(() => burst($('#sumpts'), 36, 1.3), 620);
   }
 }
 
@@ -1072,6 +1083,7 @@ function newExam() {
   const ord = {}; ids.forEach(id => { ord[id] = shuffle([0, 1, 2, 3]); });
   S.exam = { id: 'x' + now().toString(36), ids, ord, ans: {}, flag: {}, i: 0, el: 0, started: now(), paused: false };
   S.examAt = now(); save();
+  snd('ready', 'flip'); snd('fx', 'start');
 }
 let exDir = 0, exProg = null;
 function rExam() {
@@ -1126,8 +1138,8 @@ function examPick(p) {
   const cnt = $('#xcount'); if (cnt) cnt.textContent = `${n} of ${ex.ids.length} answered`;
   const bar = document.querySelector('#v-exam .prog i'); if (bar) { exProg = n / ex.ids.length; bar.style.animation = 'none'; bar.style.setProperty('--p', exProg); }
 }
-function examMove(d) { const ex = S.exam; if (!ex || ex.paused) return; const n = ex.i + d; if (n < 0 || n >= ex.ids.length) return; ex.i = n; exDir = d; S.examAt = now(); save(); rExam(); window.scrollTo(0, 0); }
-function examFlag() { const ex = S.exam; if (!ex || ex.paused) return; const id = ex.ids[ex.i]; if (ex.flag[id]) delete ex.flag[id]; else ex.flag[id] = 1; S.examAt = now(); save(); rExam(); }
+function examMove(d) { const ex = S.exam; if (!ex || ex.paused) return; const n = ex.i + d; if (n < 0 || n >= ex.ids.length) return; ex.i = n; exDir = d; S.examAt = now(); save(); snd('fx', d > 0 ? 'next' : 'back'); rExam(); window.scrollTo(0, 0); }
+function examFlag() { const ex = S.exam; if (!ex || ex.paused) return; const id = ex.ids[ex.i]; if (ex.flag[id]) delete ex.flag[id]; else ex.flag[id] = 1; snd('fx', ex.flag[id] ? 'flagon' : 'flagoff'); S.examAt = now(); save(); rExam(); }
 function examGrid() {
   const ex = S.exam; if (!ex) return;
   openModal(`<h2 id="mt">All questions</h2><p class="note">Filled = answered, yellow dot = flagged. Tap a number to go there.</p>
@@ -1174,8 +1186,8 @@ function rXres() {
   <div class="acts"><button class="btn" data-act="xintro">New exam</button><button class="btn ghost" data-act="home">Home</button></div>`;
   if (seen !== h.d && now() - h.d < 5000) {
     countAll($('#v-xres'));
-    snd('fx', h.pass ? 'results' : 'done');
-    if (h.pass) setTimeout(() => burst($('#xpct'), 40, 1.4), 200);
+    finishSound(h.pass);
+    if (h.pass) setTimeout(() => burst($('#xpct'), 40, 1.4), 620);
   }
 }
 
@@ -1228,7 +1240,7 @@ function rFsetup() {
 function startFc(ids) {
   if (!ids.length) return;
   fs = { ids, i: 0, flip: false, seen: {}, g: {}, snap: {}, rec: null, dir: 0 };
-  snd('ready', 'flip');
+  snd('ready', 'flip'); snd('fx', 'start');
   show('fc');
 }
 function fcStartSetup() {
@@ -1304,6 +1316,7 @@ function fcGrade(gr) {
   else { r.box = 1; r.due = dayStart(t); }
   S.fc.cards[id] = r;
   fs.g[id] = gr;
+  snd('fx', gr === 'G' ? 'got' : 'learn');
   const today = dayKey(t);
   if (S.fc.lastDay !== today) { S.fc.streak = S.fc.lastDay === dayKey(addDays(t, -1)) ? S.fc.streak + 1 : 1; S.fc.lastDay = today; }
   if (!fs.rec) { fs.rec = { date: t, n: 0, got: 0 }; S.fc.sessions = [fs.rec, ...S.fc.sessions].slice(0, 30); }
@@ -1315,6 +1328,7 @@ function fcGrade(gr) {
 function fcGo(i, dir) {
   const a = document.activeElement, had = !!(a && a !== document.body && $('#v-fc').contains(a));
   fs.i = i; fs.flip = false; fs.dir = dir;
+  snd('fx', dir < 0 ? 'back' : 'next');
   rFc();
   if (had) { const b = $('#fcflip'); if (b) b.focus({ preventScroll: true }); }
   const st = $('#fcstage'); if (st && st.getBoundingClientRect().top < 0) $('#v-fc').scrollIntoView({ block: 'start' });
@@ -1345,8 +1359,8 @@ function rFsum() {
   if (fs.fresh) {
     fs.fresh = false;
     const strong = done.length >= 5 && got / done.length >= 0.8;
-    if (done.length) snd('fx', strong ? 'results' : 'done');
-    if (strong) setTimeout(() => burst($('#v-fsum .kpi b'), 32, 1.2), 120);
+    if (done.length) finishSound(strong); else snd('fx', 'navback');
+    if (strong) setTimeout(() => burst($('#v-fsum .kpi b'), 32, 1.2), 620);
   }
 }
 
@@ -1402,15 +1416,15 @@ function trapTab(e) {
   if (e.shiftKey ? (a === first || !box.contains(a)) : (a === last || !box.contains(a))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
 }
 function openModal(html) {
-  lastFocus = document.activeElement;
+  lastFocus = document.activeElement; snd('fx', 'open');
   $('#mbox').innerHTML = html; $('#modal').classList.add('on');
   behind(true); /* the page behind the dialog can't be reached while it is open */
   const f = $('#mbox').querySelector('button.btn:not(.ghost), button'); if (f) f.focus();
 }
-function closeModal(v) { $('#modal').classList.remove('on'); behind(false); $('#mbox').innerHTML = ''; const d = modalDone; modalDone = null; if (d) d(v); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+function closeModal(v) { if (!v) snd('fx', 'close'); $('#modal').classList.remove('on'); behind(false); $('#mbox').innerHTML = ''; const d = modalDone; modalDone = null; if (d) d(v); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 function ask(title, body, okTxt, noTxt, danger) {
   return new Promise(res => {
-    openModal(`<h2 id="mt">${title}</h2>${body}<div class="acts"><button class="btn ghost" data-act="modal-no">${noTxt}</button><button class="btn ${danger ? 'danger' : ''}" data-act="modal-yes">${okTxt}</button></div>`);
+    openModal(`<h2 id="mt">${title}</h2>${body}<div class="acts"><button class="btn ghost" data-act="modal-no">${noTxt}</button><button class="btn ${danger ? 'danger' : ''}" data-act="modal-yes"${okTxt === 'Submit' ? ' data-snd="off"' : ''}>${okTxt}</button></div>`);
     modalDone = res;
     const y = $('#mbox [data-act=modal-yes]'); if (y) y.focus();
   });
@@ -1457,21 +1471,21 @@ document.addEventListener('click', async e => {
     case 'ans': return answer(+b.dataset.p);
     case 'tag': return tagNext(b.dataset.g);
     case 'others': { const box = b.nextElementSibling; const open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? b.textContent.replace('Show', 'Hide') : b.textContent.replace('Hide', 'Show'); return; }
-    case 'end-session': stopQTimer(); if (sess && sess.done) return finishSession(); return show('home');
+    case 'end-session': stopQTimer(); if (sess && sess.done) return finishSession(); snd('fx', 'navback'); return show('home');
     case 'retry-missed': if (sess && sess.missed.length) startSession('practice', shuffle([...sess.missed])); return;
     case 'retry-exam': { const L = S.last; if (L) { const ids = L.ids.filter(id => L.ans[id] !== BY[id].a); ids.forEach(id => { if (isOrd(L.ord[id])) lastOrd[id] = L.ord[id]; }); if (ids.length) startSession('practice', shuffle(ids)); } return; }
     case 'rtag': { tagQ(b.dataset.id, b.dataset.g); save(); b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); say(b.dataset.g === 'G' ? 'Marked got it' : 'Marked still learning'); return; }
     case 'drill': S.set.topics = [b.dataset.k]; S.set.pile = 'all'; save(); return show('setup');
     case 'exam-start': newExam(); return show('exam');
-    case 'exam-resume': if (S.exam) { S.exam.paused = false; save(); return show('exam'); } return;
+    case 'exam-resume': if (S.exam) { S.exam.paused = false; save(); snd('ready', 'flip'); snd('fx', 'start'); return show('exam'); } return;
     case 'exam-discard': if (await ask('Discard this exam?', '<p>Your answers so far will be lost, and a new set of 150 questions will be drawn.</p>', 'Discard', 'Keep it', true)) { S.exam = null; S.examAt = now(); save(); rXintro(); } return;
     case 'xans': return examPick(+b.dataset.p);
     case 'exam-prev': return examMove(-1);
     case 'exam-next': return examMove(1);
     case 'exam-flag': return examFlag();
     case 'exam-grid': return examGrid();
-    case 'exam-go': { const ex = S.exam; if (ex) { ex.i = +b.dataset.i; save(); closeModal(); rExam(); } return; }
-    case 'exam-pause': { const ex = S.exam; if (ex) { ex.paused = !ex.paused; S.examAt = now(); save(); rExam(); } return; }
+    case 'exam-go': { const ex = S.exam; if (ex) { const d = +b.dataset.i - ex.i; ex.i += d; save(); closeModal(d !== 0); if (d) snd('fx', d > 0 ? 'next' : 'back'); rExam(); } return; }
+    case 'exam-pause': { const ex = S.exam; if (ex) { ex.paused = !ex.paused; snd('fx', ex.paused ? 'pause' : 'resume'); S.examAt = now(); save(); rExam(); } return; }
     case 'exam-submit': return submitExamAsk();
     case 'fsetup': return show('fsetup');
     case 'fdeck': { const k = b.dataset.k, d = S.fc.set.decks; S.fc.set.decks = d.includes(k) ? d.filter(x => x !== k) : [...d, k]; save(); return rFsetup(); }
